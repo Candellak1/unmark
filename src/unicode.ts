@@ -67,7 +67,7 @@ const symbols: Record<number, Description> = {
   0x0C: { tag: 'FF', name: 'Form Feed', detail: 'Разрыв страницы может быть нужен для печати.' },
   0x1B: { tag: 'ESC', name: 'Escape', detail: 'Может начинать управляющую последовательность терминала.' },
 }
-function describe(point: number): Description {
+export function describe(point: number): Description {
   if (symbols[point]) return symbols[point]
   if (spaces[point]) return {
     tag: ({ 160: 'NBSP', 8239: 'NNBSP', 8201: 'THIN', 8199: 'FIG' } as Record<number, string>)[point] ?? 'SP',

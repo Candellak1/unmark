@@ -1,4 +1,4 @@
-import { findings, type Settings, type Rule } from './unicode.ts'
+import { findings, type Settings, type Rule, type Finding } from './unicode.ts'
 export { rules, deep, gentle, type Settings } from './unicode.ts'
 
 export function clean(source: string, options: Settings) {
@@ -7,8 +7,9 @@ export function clean(source: string, options: Settings) {
 }
 
 // Count committed edits at the same point where they enter the output.
-// No source fragments, text offsets or full lists of matches need to be retained.
-export function cleanWithCounts(source: string, options: Settings) {
+// Only the comparison view requests the exact positions of those edits.
+export function cleanWithCounts(source: string, options: Settings,
+  onChange?: (pass: number, item: Finding) => void) {
   let changes = 0, initial = 0, followUps = 0
   const byRule: Partial<Record<Rule, number>> = {}
   let text = source
@@ -21,6 +22,7 @@ export function cleanWithCounts(source: string, options: Settings) {
       if (pass === 0) initial++
       if (item.locked || !item.rule || !options[item.rule] || item.replacement === undefined) continue
       if (pass && !['spaces', 'trailing', 'lines'].includes(item.rule)) continue
+      onChange?.(pass, item)
       parts.push(text.slice(cursor, item.start), item.replacement)
       cursor = item.end
       changes++

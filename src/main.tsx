@@ -1,11 +1,12 @@
 import { useLayoutEffect, useMemo, useRef, useState, useEffect, type ReactNode, type MouseEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  ArrowRight, ChartNoAxesColumn, Check, CircleHelp, Clipboard, Copy, Download, Eye, Feather, FileCheck2, FileText,
+  ArrowRight, ChartNoAxesColumn, Check, CircleHelp, Columns2, Clipboard, Copy, Download, Eye, Feather, FileCheck2, FileText,
   FlaskConical, Layers, LockKeyhole, Maximize2, Moon, SlidersHorizontal, Sun, Trash2,
   Undo2, WandSparkles, Zap, Waves, CirclePause,
 } from 'lucide-react'
 import { cleanWithCounts, stats, plural, deep, gentle, type Settings } from './clean'
+import { Comparison } from './ComparisonView'
 import { CleanupReport } from './CleanupReport'
 import { downloadFile } from './download'
 import type { Mode } from './analytics'
@@ -21,7 +22,7 @@ import { Particles } from './Particles'
 const sample = 'Добро\u200b пожаловать   в unmark!  \n\nЗдесь  есть невидимые символы,   лишние пробелы и мягкие пере\u00adносы.\n\n\n\nВ глубоком режиме\u00a0исчезнут и лишние пустые строки. Эмодзи 👩🏽‍💻 останется целым.\n\nПроверь слово «молoко» — одна буква в нём латинская.'
 const mac = /Mac|iPhone|iPad/.test(navigator.platform)
 const hotkey = mac ? '⌘' : 'Ctrl'
-const titles = { report: 'Отчёт об очистке', scanIn: 'Символы исходного текста', scanOut: 'Символы результата', motion: 'Визуальные эффекты', guide: 'Как это работает', filters: 'Свой режим', input: 'Исходный текст', output: 'Результат' }
+const titles = { compare: 'Сравнение текста', report: 'Отчёт об очистке', scanIn: 'Символы исходного текста', scanOut: 'Символы результата', motion: 'Визуальные эффекты', guide: 'Как это работает', filters: 'Свой режим', input: 'Исходный текст', output: 'Результат' }
 const forms = [['символ', 'символа', 'символов'], ['слово', 'слова', 'слов'], ['строка', 'строки', 'строк']]
 
 function Counters({ text }: { text: string }) {
@@ -228,7 +229,10 @@ function App() {
     spellCheck={false} autoComplete="off" dir="auto" aria-label="Исходный текст" placeholder="Введи или вставь текст сюда…" />
   const outputField = <textarea ref={output} readOnly value={text} dir="auto" aria-label="Результат" spellCheck={false}
     placeholder={result ? 'После очистки поле пустое' : 'Здесь появится очищенный текст'} />
-  const reportButton = <div className="summary">
+  const resultActions = <div className="summary">
+    <button className="open-report" aria-haspopup="dialog" onClick={() => setModal('compare')}>
+      <Columns2/>Сравнить
+    </button>
     <button className="open-report" aria-haspopup="dialog" onClick={() => setModal('report')}>
       <ChartNoAxesColumn/>Отчёт об очистке
     </button>
@@ -298,7 +302,7 @@ function App() {
           </header>
           <div className="field">
             {!!pulse && animate && <div key={pulse} className="settle" aria-hidden="true"><Sheets/></div>}
-            {result ? <>{modal !== 'output' && outputField}{reportButton}</>
+            {result ? <>{modal !== 'output' && outputField}{resultActions}</>
               : <div className="empty finish"><Sheets/><div className="prompt">Здесь появится очищенный текст</div></div>}
           </div>
           <footer><Counters text={text}/><div className="inspect-tools">{inspectButton('output')}{expand('output')}</div></footer>
@@ -315,7 +319,9 @@ function App() {
     <div role="status" className={notice ? 'toast show' : 'toast'}>{notice}</div>
     {modal && <Dialog key={modal} title={titles[modal]} close={close}
       origin={animate && (modal === 'input' || modal === 'output') ? expandedFrom.current : null}>
-      {modal === 'report' && result ?
+      {modal === 'compare' && result ?
+        <Comparison source={source} options={options} close={close}/> :
+       modal === 'report' && result ?
         <CleanupReport source={source} result={result} mode={mode} options={options} inspect={() => setModal('scanOut')}/> :
        modal === 'scanIn' || modal === 'scanOut' ?
         <Inspector value={modal === 'scanIn' ? source : text} options={options} close={close}
