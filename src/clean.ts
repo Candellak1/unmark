@@ -1,8 +1,16 @@
-import { findings, type Settings } from './unicode.ts'
+import { findings, type Settings, type Rule } from './unicode.ts'
 export { rules, deep, gentle, type Settings } from './unicode.ts'
 
 export function clean(source: string, options: Settings) {
-  let changes = 0
+  const { text, changes } = cleanWithCounts(source, options)
+  return { text, changes }
+}
+
+// Count committed edits at the same point where they enter the output.
+// No source fragments, text offsets or full lists of matches need to be retained.
+export function cleanWithCounts(source: string, options: Settings) {
+  let changes = 0, initial = 0, followUps = 0
+  const byRule: Partial<Record<Rule, number>> = {}
   let text = source
   // Removing a soft hyphen can bring two spaces together. Re-evaluate only
   // whitespace on subsequent passes, always using the current protection map.
@@ -10,11 +18,14 @@ export function clean(source: string, options: Settings) {
     let cursor = 0
     const parts: string[] = []
     for (const item of findings(text)) {
+      if (pass === 0) initial++
       if (item.locked || !item.rule || !options[item.rule] || item.replacement === undefined) continue
       if (pass && !['spaces', 'trailing', 'lines'].includes(item.rule)) continue
       parts.push(text.slice(cursor, item.start), item.replacement)
       cursor = item.end
       changes++
+      byRule[item.rule] = (byRule[item.rule] ?? 0) + 1
+      if (pass > 0) followUps++
     }
     if (!cursor) break
     parts.push(text.slice(cursor))
@@ -22,7 +33,7 @@ export function clean(source: string, options: Settings) {
     if (!options.spaces && !options.trailing && !options.lines) break
     if (!/ {2}|[ \t]($|[\n\r\u0085\u2028\u2029])|(?:\r?\n){3}/.test(text)) break
   }
-  return { text, changes }
+  return { text, changes, initial, followUps, byRule }
 }
 
 const graphemes = new Intl.Segmenter('ru', { granularity: 'grapheme' })

@@ -1,11 +1,14 @@
 import { useLayoutEffect, useMemo, useRef, useState, useEffect, type ReactNode, type MouseEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  ArrowRight, Check, CircleHelp, Clipboard, Copy, Download, Eye, Feather, FileCheck2, FileText,
+  ArrowRight, ChartNoAxesColumn, Check, CircleHelp, Clipboard, Copy, Download, Eye, Feather, FileCheck2, FileText,
   FlaskConical, Layers, LockKeyhole, Maximize2, Moon, SlidersHorizontal, Sun, Trash2,
   Undo2, WandSparkles, Zap, Waves, CirclePause,
 } from 'lucide-react'
-import { clean, stats, plural, deep, gentle, type Settings } from './clean'
+import { cleanWithCounts, stats, plural, deep, gentle, type Settings } from './clean'
+import { CleanupReport } from './CleanupReport'
+import { downloadFile } from './download'
+import type { Mode } from './analytics'
 import { Inspector } from './Inspector'
 import { DocumentArt, Ribbon, Sheets } from './Artwork'
 import { Dialog, Filters, Guide, MotionOptions } from './Dialog'
@@ -18,7 +21,7 @@ import { Particles } from './Particles'
 const sample = 'Добро\u200b пожаловать   в unmark!  \n\nЗдесь  есть невидимые символы,   лишние пробелы и мягкие пере\u00adносы.\n\n\n\nВ глубоком режиме\u00a0исчезнут и лишние пустые строки. Эмодзи 👩🏽‍💻 останется целым.\n\nПроверь слово «молoко» — одна буква в нём латинская.'
 const mac = /Mac|iPhone|iPad/.test(navigator.platform)
 const hotkey = mac ? '⌘' : 'Ctrl'
-const titles = { scanIn: 'Символы исходного текста', scanOut: 'Символы результата', motion: 'Визуальные эффекты', guide: 'Как это работает', filters: 'Свой режим', input: 'Исходный текст', output: 'Результат' }
+const titles = { report: 'Отчёт об очистке', scanIn: 'Символы исходного текста', scanOut: 'Символы результата', motion: 'Визуальные эффекты', guide: 'Как это работает', filters: 'Свой режим', input: 'Исходный текст', output: 'Результат' }
 const forms = [['символ', 'символа', 'символов'], ['слово', 'слова', 'слов'], ['строка', 'строки', 'строк']]
 
 function Counters({ text }: { text: string }) {
@@ -47,7 +50,7 @@ function App() {
   const previous = useRef<{ top: number, expandedTop: number, length: number } | null>(null)
   const [pulse, setPulse] = useState(0)
   const [copied, setCopied] = useState(false)
-  const [mode, setMode] = useState<'gentle' | 'deep' | 'custom'>('gentle')
+  const [mode, setMode] = useState<Mode>('gentle')
   const [custom, setCustom] = useState(gentle)
   const [draft, setDraft] = useState(gentle)
   const [auto, setAuto] = useState(false)
@@ -62,7 +65,7 @@ function App() {
   const panel = useRef<HTMLElement>(null)
   const timer = useRef<number | undefined>(undefined)
   const options = { gentle, deep, custom }[mode]
-  const result = useMemo(() => source && (auto || done) ? clean(source, options) : null,
+  const result = useMemo(() => source && (auto || done) ? cleanWithCounts(source, options) : null,
     [source, auto, done, options])
   const text = result?.text ?? ''
   function close() {
@@ -201,13 +204,6 @@ function App() {
       notify('Выбери «Копировать» в меню или нажми ' + hotkey + ' + C')
     }
   }
-  function download() {
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
-    a.download = 'unmark.txt'
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(a.href), 1500)
-  }
   function inspectButton(key: 'input' | 'output') {
     const original = key === 'input'
     return <Tool label={original ? 'Проверить символы исходного текста' : 'Проверить символы результата'}
@@ -232,8 +228,11 @@ function App() {
     spellCheck={false} autoComplete="off" dir="auto" aria-label="Исходный текст" placeholder="Введи или вставь текст сюда…" />
   const outputField = <textarea ref={output} readOnly value={text} dir="auto" aria-label="Результат" spellCheck={false}
     placeholder={result ? 'После очистки поле пустое' : 'Здесь появится очищенный текст'} />
-  const summary = result && <div className="summary" role="status"><Check /><span key={result.changes}>{result.changes
-    ? plural(result.changes, ['изменение', 'изменения', 'изменений']) : 'Без изменений'}</span></div>
+  const reportButton = <div className="summary">
+    <button className="open-report" aria-haspopup="dialog" onClick={() => setModal('report')}>
+      <ChartNoAxesColumn/>Отчёт об очистке
+    </button>
+  </div>
 
   return <>
     <Ribbon quality={quality} light={light} />
@@ -294,12 +293,12 @@ function App() {
             <div className="tools">
               <button className={copied ? 'short copied' : 'short'} onClick={copy} disabled={!text}>
                 {copied ? <Check/> : <Copy/>}Копировать</button>
-              <Tool label="Скачать результат в TXT" action={download} disabled={!text}><Download/></Tool>
+              <Tool label="Скачать результат в TXT" action={() => downloadFile('unmark.txt', text)} disabled={!text}><Download/></Tool>
             </div>
           </header>
           <div className="field">
             {!!pulse && animate && <div key={pulse} className="settle" aria-hidden="true"><Sheets/></div>}
-            {result ? <>{modal !== 'output' && outputField}{summary}</>
+            {result ? <>{modal !== 'output' && outputField}{reportButton}</>
               : <div className="empty finish"><Sheets/><div className="prompt">Здесь появится очищенный текст</div></div>}
           </div>
           <footer><Counters text={text}/><div className="inspect-tools">{inspectButton('output')}{expand('output')}</div></footer>
@@ -314,9 +313,11 @@ function App() {
       <div className="privacy"><LockKeyhole/>Текст обрабатывается локально в браузере</div>
     </main>
     <div role="status" className={notice ? 'toast show' : 'toast'}>{notice}</div>
-    {modal && <Dialog title={titles[modal]} close={close}
+    {modal && <Dialog key={modal} title={titles[modal]} close={close}
       origin={animate && (modal === 'input' || modal === 'output') ? expandedFrom.current : null}>
-      {modal === 'scanIn' || modal === 'scanOut' ?
+      {modal === 'report' && result ?
+        <CleanupReport source={source} result={result} mode={mode} options={options} inspect={() => setModal('scanOut')}/> :
+       modal === 'scanIn' || modal === 'scanOut' ?
         <Inspector value={modal === 'scanIn' ? source : text} options={options} close={close}
           apply={modal === 'scanIn' ? applyRules : undefined}/> :
        modal === 'motion' ? <MotionOptions reduced={reduced} selected={preferred} select={select}/> :
