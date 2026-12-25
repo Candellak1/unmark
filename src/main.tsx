@@ -1,0 +1,204 @@
+import { useMemo, useRef, useState, useEffect, type ReactNode } from 'react'
+import { createRoot } from 'react-dom/client'
+import {
+  Check, CircleHelp, Clipboard, Copy, Download, Feather, FileCheck2, FileText,
+  FlaskConical, Layers, LockKeyhole, Maximize2, Moon, SlidersHorizontal, Sun, Trash2,
+  Undo2, WandSparkles, Zap,
+} from 'lucide-react'
+import { clean, stats, plural, deep, gentle } from './clean'
+import { Ribbon, Sheets } from './Artwork'
+import { Dialog, Filters, Guide } from './Dialog'
+import './style.css'
+
+const sample = 'Добро\u200b пожаловать   в unmark!  \n\nЗдесь  есть невидимые символы,   лишние пробелы и мягкие пере\u00adносы.\n\n\n\nВ глубоком режиме\u00a0исчезнут и лишние пустые строки. А эмодзи 👩🏽‍💻 останется целым.'
+const mac = /Mac|iPhone|iPad/.test(navigator.platform)
+const hotkey = mac ? '⌘' : 'Ctrl'
+const titles = { guide: 'Как это работает', filters: 'Свой режим', input: 'Исходный текст', output: 'Результат' }
+const forms = [['символ', 'символа', 'символов'], ['слово', 'слова', 'слов'], ['строка', 'строки', 'строк']]
+
+function Counters({ text }: { text: string }) {
+  const values = useMemo(() => stats(text), [text])
+  return <div className="counts">{values.map((n, i) => <span key={i}>{plural(n, forms[i])}</span>)}</div>
+}
+
+function Tool({ label, children, action, disabled }: {
+  label: string, children: ReactNode, action: () => void, disabled?: boolean
+}) {
+  return <button aria-label={label} title={label} className="icon" onClick={action} disabled={disabled}>{children}</button>
+}
+
+function App() {
+  const [light, setLight] = useState(() => {
+    try { return localStorage.getItem('theme') === 'light' } catch { return false }
+  })
+  const [mode, setMode] = useState<'gentle' | 'deep' | 'custom'>('gentle')
+  const [custom, setCustom] = useState(gentle)
+  const [draft, setDraft] = useState(gentle)
+  const [auto, setAuto] = useState(false)
+  const [source, setSource] = useState('')
+  const [done, setDone] = useState(false)
+  const [undo, setUndo] = useState('')
+  const [notice, setNotice] = useState('')
+  const [modal, setModal] = useState<keyof typeof titles | null>(null)
+  const input = useRef<HTMLTextAreaElement>(null)
+  const output = useRef<HTMLTextAreaElement>(null)
+  const panel = useRef<HTMLElement>(null)
+  const timer = useRef<number | undefined>(undefined)
+  const options = { gentle, deep, custom }[mode]
+  const result = useMemo(() => source && (auto || done) ? clean(source, options) : null,
+    [source, auto, done, options])
+  const text = result?.text ?? ''
+  const close = () => setModal(null)
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = light ? 'light' : 'dark'
+    try { localStorage.setItem('theme', light ? 'light' : 'dark') } catch { /* private browsing */ }
+  }, [light])
+  useEffect(() => () => clearTimeout(timer.current), [])
+
+  function notify(message: string) {
+    clearTimeout(timer.current)
+    setNotice(message)
+    timer.current = window.setTimeout(() => setNotice(''), 3200)
+  }
+  function edit(value: string) {
+    setSource(value)
+    setUndo('')
+    setDone(false)
+    setNotice('')
+  }
+  function run() {
+    if (!source) {
+      input.current?.focus()
+      notify('Сначала введи текст или загрузи пример')
+      return
+    }
+    setDone(true)
+    if (window.matchMedia('(max-width: 760px)').matches) {
+      panel.current?.scrollIntoView({ block: 'center' })
+    }
+    const current = result ?? clean(source, options)
+    notify(current.changes ? 'Готово · ' + plural(current.changes, ['изменение', 'изменения', 'изменений']) : 'Текст уже чистый')
+  }
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (!modal && e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault()
+        run()
+      }
+    }
+    window.addEventListener('keydown', key)
+    return () => window.removeEventListener('keydown', key)
+  })
+  async function paste() {
+    const field = input.current!
+    const start = field.selectionStart
+    const end = field.selectionEnd
+    try {
+      const value = await navigator.clipboard.readText()
+      if (!value) return notify('В буфере обмена нет текста')
+      if (field.value !== source || !field.isConnected) return
+      edit(source.slice(0, start) + value + source.slice(end))
+      requestAnimationFrame(() => { field.focus(); field.setSelectionRange(start + value.length, start + value.length) })
+    } catch {
+      field.focus()
+      notify('Вставь текст через меню или ' + hotkey + ' + V')
+    }
+  }
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text)
+      notify('Результат скопирован')
+    } catch {
+      output.current?.select()
+      notify('Выбери «Копировать» в меню или нажми ' + hotkey + ' + C')
+    }
+  }
+  function download() {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
+    a.download = 'unmark.txt'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500)
+  }
+  function expand(key: 'input' | 'output') {
+    return <Tool label={key === 'input' ? 'Развернуть исходный текст' : 'Развернуть результат'} action={() => setModal(key)}><Maximize2 /></Tool>
+  }
+  const inputField = <textarea ref={input} value={source} onChange={e => edit(e.target.value)}
+    spellCheck={false} autoComplete="off" dir="auto" aria-label="Исходный текст" placeholder="Введи или вставь текст сюда…" />
+  const outputField = <textarea ref={output} readOnly value={text} dir="auto" aria-label="Результат" spellCheck={false}
+    placeholder={result ? 'После очистки поле пустое' : 'Здесь появится очищенный текст'} />
+  const summary = result && <div className="summary" role="status"><Check />{result.changes
+    ? plural(result.changes, ['изменение', 'изменения', 'изменений']) : 'Без изменений'}</div>
+
+  return <>
+    <Ribbon />
+    <header className="top">
+      <div className="brand"><img src="./mark.svg" alt="" width="36" height="34" />unmark</div>
+      <nav>
+        <button className="help" aria-label="Как это работает" onClick={() => setModal('guide')}><CircleHelp /><span>Как это работает</span></button>
+        <span className="divider"/>
+        <Tool label={light ? 'Тёмная тема' : 'Светлая тема'} action={() => setLight(!light)}>{light ? <Moon/> : <Sun/>}</Tool>
+      </nav>
+    </header>
+    <main>
+      <section className="intro">
+        <h1>Очистка текста</h1>
+        <p>Убери скрытые символы, лишние пробелы и переносы строк</p>
+      </section>
+      <div className="toolbar">
+        <div className="modes" role="group" aria-label="Режим очистки">
+          <button aria-pressed={mode === 'gentle'} onClick={() => setMode('gentle')}><Feather />Бережная</button>
+          <button aria-pressed={mode === 'deep'} onClick={() => setMode('deep')}><Layers />Глубокая</button>
+          <button aria-pressed={mode === 'custom'} onClick={() => { setDraft(mode === 'custom' ? custom : options); setModal('filters') }}><SlidersHorizontal />Свой режим</button>
+        </div>
+        <button role="switch" aria-checked={auto} className="auto" onClick={() => { setAuto(!auto); setDone(!!result) }}>
+          <Zap/>Автоочистка<span className="switch" />
+        </button>
+      </div>
+      <div className="panes">
+        <section className="pane">
+          <header><h2><FileText/>Исходный текст</h2>
+            <div className="tools">
+              <button className="short" onClick={paste}><Clipboard/>Вставить</button>
+              {undo ? <Tool label="Вернуть удалённый текст" action={() => edit(undo)}><Undo2/></Tool>
+                : <Tool label="Удалить исходный текст" action={() => { edit(''); setUndo(source); input.current?.focus() }} disabled={!source}><Trash2/></Tool>}
+            </div>
+          </header>
+          <div className="field">
+            {modal !== 'input' && inputField}
+            {!source && <button className="example" onClick={() => { edit(sample); input.current?.focus() }}><FlaskConical/>Загрузить пример</button>}
+          </div>
+          <footer><Counters text={source}/>{expand('input')}</footer>
+        </section>
+        <section className="pane" ref={panel}>
+          <header><h2><FileCheck2/>Результат</h2>
+            <div className="tools">
+              <button className="short" onClick={copy} disabled={!text}><Copy/>Копировать</button>
+              <Tool label="Скачать результат в TXT" action={download} disabled={!text}><Download/></Tool>
+            </div>
+          </header>
+          <div className="field">
+            {result ? <>{modal !== 'output' && outputField}{summary}</>
+              : <div className="empty"><Sheets/>Здесь появится очищенный текст</div>}
+          </div>
+          <footer><Counters text={text}/>{expand('output')}</footer>
+        </section>
+        <div className="run">
+          <button className="primary" onClick={run}><WandSparkles/>Очистить текст<kbd aria-hidden="true">{mac ? '⌘' : 'Ctrl'} <span>↵</span></kbd></button>
+        </div>
+      </div>
+      <div className="privacy"><LockKeyhole/>Текст обрабатывается локально в браузере</div>
+    </main>
+    <div role="status" className={notice ? 'toast show' : 'toast'}>{notice}</div>
+    {modal && <Dialog title={titles[modal]} close={close}>
+      {modal === 'guide' ? <Guide/> : modal === 'filters' ?
+        <Filters draft={draft} update={setDraft} apply={() => { setCustom(draft); setMode('custom'); close() }}/> :
+        <div className="expanded">{modal === 'input' ? inputField : outputField}
+          <footer><Counters text={modal === 'input' ? source : text}/><button className="short" onClick={close}>Готово</button></footer>
+        </div>}
+    </Dialog>}
+  </>
+}
+
+createRoot(document.getElementById('root')!).render(<App/>)
