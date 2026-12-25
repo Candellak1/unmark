@@ -5,7 +5,7 @@ const index = read('dist/index.html')
 const css = read('dist/' + index.match(/href="([^"]+\.css)"/)[1])
 const script = read('dist/' + index.match(/src="([^"]+\.js)"/)[1])
 const icon = 'data:image/svg+xml;base64,' + Buffer.from(read('dist/mark.svg')).toString('base64')
-const licenses = ['react', 'react-dom', 'scheduler', 'lucide-react', '@fontsource-variable/geologica']
+const licenses = ['react', 'react-dom', 'scheduler', 'fflate', '@xmldom/xmldom', 'lucide-react', '@fontsource-variable/geologica']
   .map(name => name + '\n' + read('node_modules/' + name + '/LICENSE')).join('\n\n')
 
 const html = index

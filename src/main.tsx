@@ -2,10 +2,12 @@ import { useLayoutEffect, useMemo, useRef, useState, useEffect, type ReactNode, 
 import { createRoot } from 'react-dom/client'
 import {
   ArrowRight, ChartNoAxesColumn, Check, CircleHelp, Columns2, Clipboard, Copy, Download, Eye, Feather, FileCheck2, FileText,
-  FlaskConical, Layers, LockKeyhole, Maximize2, Moon, SlidersHorizontal, Sun, Trash2,
+  FlaskConical, FolderOpen, Layers, LockKeyhole, Maximize2, Moon, SlidersHorizontal, Sun, Trash2,
   Undo2, WandSparkles, Zap, Waves, CirclePause,
 } from 'lucide-react'
 import { cleanWithCounts, stats, plural, deep, gentle, type Settings } from './clean'
+import { FileDesk, DragOverlay } from './FileDesk'
+import { useFiles } from './useFiles'
 import { Comparison } from './ComparisonView'
 import { CleanupReport } from './CleanupReport'
 import { downloadFile } from './download'
@@ -22,7 +24,7 @@ import { Particles } from './Particles'
 const sample = 'Добро\u200b пожаловать   в unmark!  \n\nЗдесь  есть невидимые символы,   лишние пробелы и мягкие пере\u00adносы.\n\n\n\nВ глубоком режиме\u00a0исчезнут и лишние пустые строки. Эмодзи 👩🏽‍💻 останется целым.\n\nПроверь слово «молoко» — одна буква в нём латинская.'
 const mac = /Mac|iPhone|iPad/.test(navigator.platform)
 const hotkey = mac ? '⌘' : 'Ctrl'
-const titles = { compare: 'Сравнение текста', report: 'Отчёт об очистке', scanIn: 'Символы исходного текста', scanOut: 'Символы результата', motion: 'Визуальные эффекты', guide: 'Как это работает', filters: 'Свой режим', input: 'Исходный текст', output: 'Результат' }
+const titles = { files: 'Очистка файлов', compare: 'Сравнение текста', report: 'Отчёт об очистке', scanIn: 'Символы исходного текста', scanOut: 'Символы результата', motion: 'Визуальные эффекты', guide: 'Как это работает', filters: 'Свой режим', input: 'Исходный текст', output: 'Результат' }
 const forms = [['символ', 'символа', 'символов'], ['слово', 'слова', 'слов'], ['строка', 'строки', 'строк']]
 
 function Counters({ text }: { text: string }) {
@@ -61,6 +63,8 @@ function App() {
   const [undo, setUndo] = useState('')
   const [notice, setNotice] = useState('')
   const [modal, setModal] = useState<keyof typeof titles | null>(null)
+  const showFiles = () => setModal('files')
+  const batch = useFiles(mode, custom, modal, showFiles)
   const input = useRef<HTMLTextAreaElement>(null)
   const output = useRef<HTMLTextAreaElement>(null)
   const panel = useRef<HTMLElement>(null)
@@ -69,6 +73,18 @@ function App() {
   const result = useMemo(() => source && (auto || done) ? cleanWithCounts(source, options) : null,
     [source, auto, done, options])
   const text = result?.text ?? ''
+  async function importText(file: File) {
+    if (source && !window.confirm('Заменить текущий текст в редакторе исходником из файла?')) return
+    const dialog = document.querySelector('dialog')
+    try {
+      const value = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await file.arrayBuffer())
+      if (!dialog?.isConnected) return
+      edit(value.replace(/\r\n?/g, '\n'))
+      setUndo(source)
+      close()
+      requestAnimationFrame(() => input.current?.focus())
+    } catch { if (dialog?.isConnected) window.alert('Файл недоступен. Выбери его заново.') }
+  }
   function close() {
     if (modal === 'input' || modal === 'output') rememberSelection(modal)
     setModal(null)
@@ -264,9 +280,14 @@ function App() {
           <button aria-pressed={mode === 'deep'} onClick={() => setMode('deep')}><Layers />Глубокая</button>
           <button aria-pressed={mode === 'custom'} onClick={() => { setDraft(mode === 'custom' ? custom : options); setModal('filters') }}><SlidersHorizontal />Свой режим</button>
         </div>
-        <button role="switch" aria-checked={auto} className="auto" onClick={() => { setAuto(!auto); setDone(!!result) }}>
-          <Zap/>Автоочистка<span className="switch" />
-        </button>
+        <div className="toolbar-actions">
+          <button className="open-files" aria-haspopup="dialog" aria-label="Файлы" onClick={showFiles}>
+            <FolderOpen/>Файлы{!!batch.rows.length && <b>{batch.rows.length}</b>}
+          </button>
+          <button role="switch" aria-checked={auto} className="auto" onClick={() => { setAuto(!auto); setDone(!!result) }}>
+            <Zap/>Автоочистка<span className="switch" />
+          </button>
+        </div>
       </div>
       <div className="panes">
         <section className="pane source">
@@ -282,7 +303,7 @@ function App() {
             {modal !== 'input' && inputField}
             {dust && quality === 'max' && <Particles light={light} balanced={false}/>}
             {!source && <div className="empty start">
-              <DocumentArt/>
+              <button className="art-picker" aria-label="Загрузить файлы" title="Открыть TXT, Markdown или DOCX" onClick={showFiles}><DocumentArt/></button>
               <div className="prompt">Введи или вставь текст <kbd>{hotkey} V</kbd></div>
               <button className="example" onClick={() => { edit(sample); pasted(); input.current?.focus() }}><FlaskConical/>Загрузить пример</button>
             </div>}
@@ -317,9 +338,11 @@ function App() {
       <div className="privacy"><LockKeyhole/>Текст обрабатывается локально в браузере</div>
     </main>
     <div role="status" className={notice ? 'toast show' : 'toast'}>{notice}</div>
+    {batch.drag && !modal && <DragOverlay/>}
     {modal && <Dialog key={modal} title={titles[modal]} close={close}
       origin={animate && (modal === 'input' || modal === 'output') ? expandedFrom.current : null}>
-      {modal === 'compare' && result ?
+      {modal === 'files' ? <FileDesk batch={batch} openText={importText}/> :
+       modal === 'compare' && result ?
         <Comparison source={source} options={options} close={close}/> :
        modal === 'report' && result ?
         <CleanupReport source={source} result={result} mode={mode} options={options} inspect={() => setModal('scanOut')}/> :

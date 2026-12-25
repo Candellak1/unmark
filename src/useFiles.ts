@@ -1,0 +1,120 @@
+import { useEffect, useRef, useState } from 'react'
+import FileWorker from './files.worker?worker&inline'
+import { fileProblem, limits, type Job, type Output } from './fileTypes'
+import { deep, gentle, type Settings } from './clean'
+import type { Mode } from './analytics'
+import { downloadFile } from './download'
+
+export interface Row { id: number, file: File, output?: Output, error?: string }
+
+export function useFiles(mode: Mode, custom: Settings, modal: string | null, open: () => void) {
+  const [rows, setRows] = useState<Row[]>([])
+  const [busy, setBusy] = useState<'files' | 'zip' | null>(null)
+  const [warning, warn] = useState('')
+  const [drag, setDrag] = useState(false)
+  const [choice, setChoice] = useState<Mode | null>(null)
+  const [saved, remember] = useState<Settings | null>(null)
+  const selected = choice ?? mode
+  const options = { gentle, deep, custom: saved ?? custom }[selected]
+  const nextId = useRef(0)
+  const pending = rows.filter(r => !r.output && !r.error)
+  const ready = rows.filter(r => !!r.output)
+
+  function add(files: File[]) {
+    if (!files.length) return
+    if (busy) { warn('Сначала дождись завершения обработки или останови её'); return }
+    const items = rows.slice()
+    let size = items.reduce((sum, r) => sum + r.file.size, 0)
+    const errors: string[] = []
+    for (const file of files) {
+      if (items.length >= limits.count) { errors.push('В списке может быть до 20 файлов'); break }
+      const issue = fileProblem(file)
+      if (issue) { errors.push(file.name + ' — ' + issue); continue }
+      if (size + file.size > limits.total) { errors.push('Общий размер превысит 32 МБ'); continue }
+      size += file.size
+      items.push({ file, id: ++nextId.current })
+    }
+    warn([...new Set(errors)].slice(0, 3).join(' · ') + (errors.length > 3 ? ' …' : ''))
+    if (items.length) {
+      setChoice(selected)
+      if (!saved && mode === 'custom') remember(custom)
+    }
+    setRows(items)
+  }
+  function change(next: Mode) {
+    setChoice(next)
+    if (next === 'custom') remember(custom)
+    setRows(rows.map(({ file, id }) => ({ file, id })))
+    warn('')
+  }
+  function remove(id?: number) {
+    const rest = rows.filter(row => id !== undefined && row.id !== id)
+    setRows(rest)
+    warn('')
+    if (!rest.length) { setChoice(null); remember(null) }
+  }
+  useEffect(() => {
+    function drop(e: DragEvent) {
+      if (!e.dataTransfer?.types.includes('Files')) return
+      e.preventDefault()
+      setDrag(false)
+      if (modal && modal !== 'files') return
+      open()
+      add(Array.from(e.dataTransfer.files))
+    }
+    function over(e: DragEvent) {
+      if (!e.dataTransfer?.types.includes('Files')) return
+      e.preventDefault()
+      const allowed = !modal || modal === 'files'
+      e.dataTransfer.dropEffect = allowed ? 'copy' : 'none'
+      setDrag(allowed)
+    }
+    function leave(e: DragEvent) { if (!e.relatedTarget) setDrag(false) }
+    window.addEventListener('drop', drop)
+    window.addEventListener('dragover', over)
+    window.addEventListener('dragleave', leave)
+    return () => {
+      window.removeEventListener('drop', drop)
+      window.removeEventListener('dragover', over)
+      window.removeEventListener('dragleave', leave)
+    }
+  })
+
+  // One worker per job. Cancelling terminates even a synchronous XML parse.
+  useEffect(() => {
+    if (!busy) return
+    const row = rows.find(r => !r.output && !r.error)
+    if (busy === 'files' && !row) { setBusy(null); return }
+    const job: Job = busy === 'zip'
+      ? { archive: rows.flatMap(r => r.output ? [{ name: r.file.name, data: r.output.data }] : []) }
+      : { file: row!.file, options }
+    let worker: Worker | undefined
+    let ended = false
+    const finish = (output?: Output, error?: string) => {
+      if (ended) return
+      ended = true
+      if (busy === 'zip') {
+        if (output) downloadFile('unmark.zip', output.data, 'application/zip')
+        else warn(error || 'Не удалось создать ZIP')
+        setBusy(null)
+      } else {
+        const updated = rows.map(r => r === row ? { ...r, output, error } : r)
+        setRows(updated)
+        if (!updated.some(r => !r.error && !r.output)) setBusy(null)
+      }
+    }
+    const timer = window.setTimeout(() => finish(undefined, 'Обработка заняла больше 30 секунд'), 30000)
+    try {
+      worker = new FileWorker()
+      worker.onmessage = event => finish(event.data.result, event.data.error)
+      worker.onerror = () => finish(undefined, 'Ошибка фоновой обработки. Проверь файл и настройки браузера')
+      worker.postMessage(job)
+    } catch { finish(undefined, 'Браузер заблокировал фоновую обработку') }
+    return () => { ended = true; clearTimeout(timer); worker?.terminate() }
+  }, [busy, rows, options])
+  return {
+    rows, add, remove, pending, ready, busy, warning, drag, change, selected,
+    hasCustom: !!saved || mode === 'custom',
+    start: (kind: typeof busy) => { warn(''); setBusy(kind) },
+  }
+}

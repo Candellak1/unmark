@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef } from 'react'
+import { memo, useEffect, useId, useRef } from 'react'
 import type { Quality } from './motion'
 
 type Point = { x: number, y: number }
@@ -173,27 +173,28 @@ export const Sheets = memo(function Sheets() {
 })
 
 export const DocumentArt = memo(function DocumentArt() {
+  const id = useId()
   return <div className="sculpture document" aria-hidden="true">
     <div className="floating">
       <div className="pages">
         <i className="page-back"/>
         <svg viewBox="0 0 86 104" className="page-front">
           <defs>
-            <linearGradient id="sheet" x1="0" y1=".1" x2=".95" y2="1">
+            <linearGradient id={id + 'sheet'} x1="0" y1=".1" x2=".95" y2="1">
               <stop stopColor="#acffed" stopOpacity=".68"/>
               <stop offset=".31" stopColor="#2dd5aa" stopOpacity=".31"/>
               <stop offset=".5" stopColor="#89fadd" stopOpacity=".5"/>
               <stop offset=".54" stopColor="#209e87" stopOpacity=".4"/>
               <stop offset="1" stopColor="#02cf87" stopOpacity=".38"/>
             </linearGradient>
-            <linearGradient id="fold" x1=".05" y1=".95" x2=".75" y2=".1">
+            <linearGradient id={id + 'fold'} x1=".05" y1=".95" x2=".75" y2=".1">
               <stop stopColor="#34e7a1"/><stop offset="1" stopColor="#edfffa"/>
             </linearGradient>
           </defs>
           <path d="M15 5H53Q57 5 61 9L78 26Q81 29 81 33V89Q81 99 71 99H15Q5 99 5 89V15Q5 5 15 5Z"
-            fill="url(#sheet)" stroke="currentColor" strokeWidth="1.7"/>
+            fill={'url(#' + id + 'sheet)'} stroke="currentColor" strokeWidth="1.7"/>
           <path d="M7 85V16Q7 7 16 7H51M79 40V89Q79 97 70 97H21" fill="none" stroke="#e1fff7" opacity=".53"/>
-          <path d="M55 6V23Q55 31 63 31H80" fill="url(#fold)" stroke="url(#fold)" strokeWidth="2"/>
+          <path d="M55 6V23Q55 31 63 31H80" fill={'url(#' + id + 'fold)'} stroke={'url(#' + id + 'fold)'} strokeWidth="2"/>
           <path d="M21 31H37M21 46H62M21 58H62M21 70H48" stroke="var(--writing)" strokeWidth="4" strokeLinecap="round"/>
         </svg>
         <span className="insert">+</span>

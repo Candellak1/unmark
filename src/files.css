@@ -1,0 +1,126 @@
+.toolbar-actions,.open-files,.file-controls,.file-actions,.file-summary,.file-local,.file-line,.file-meta > div {
+  display:flex; align-items:center;
+}
+.toolbar-actions { gap:22px }
+.open-files { gap:8px; height:38px; font-size:14px; font-weight:410; color:var(--text); padding-inline:12px; border:1px solid var(--line); background:var(--btn) }
+.open-files svg,.open-files:hover,.open-files b { color:var(--accent) }
+.open-files:hover { background:var(--tint) }
+.open-files b { font-size:12px; font-weight:500; line-height:19px; padding:0 6px; background:var(--tint); border-radius:7px }
+.empty button.art-picker {
+  z-index:2; pointer-events:none; border-radius:22px; background:none; padding:0;
+}
+.art-picker .insert { pointer-events:auto }
+.source .field textarea:focus ~ .start .insert { pointer-events:none }
+.art-picker:hover { transform:translateY(-3px) }
+.art-picker .document { pointer-events:none }
+.drag-cover {
+  position:fixed; inset:12px; z-index:50; border:2px dashed var(--accent); pointer-events:none; border-radius:28px;
+  color:var(--soft); background:color-mix(in srgb,var(--well) 85%,transparent); backdrop-filter:blur(8px);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:9px;
+}
+.drag-cover svg { color:var(--accent); width:58px; height:58px; stroke-width:1.4 }
+.drag-cover strong { font-size:24px; color:var(--text); font-weight:520 }
+dialog:has(.file-desk) {
+  width:min(94vw,760px); max-width:96vw; max-height:94dvh;
+  background:radial-gradient(ellipse at 0 0,var(--mist),transparent 52%),var(--surface);
+}
+dialog:has(.file-desk) article { padding:clamp(16px,2.25vw,28px); display:flex; flex-direction:column; max-height:93dvh }
+dialog:has(.file-desk) h2 { font-size:clamp(20px,2vw,26px); font-weight:550; letter-spacing:-.04em }
+.file-desk { display:flex; flex-direction:column; min-height:0; --error:#ff9e9d }
+[data-theme=light] .file-desk { --error:#a62937 }
+.file-body {
+  padding:6px; margin:0 -6px; overflow:auto; overscroll-behavior:contain;
+  scrollbar-width:thin; scrollbar-color:var(--line) transparent;
+}
+.drop-box {
+  width:100%; min-height:181px; gap:20px; padding:20px; white-space:normal;
+  border:1px dashed color-mix(in srgb,var(--accent) 45%,transparent); border-radius:17px;
+  background:radial-gradient(ellipse at 24% 100%,var(--mist),transparent 60%),var(--well);
+}
+.drop-box .document { pointer-events:none; flex:none }
+.drop-box > span:not(.ripple) { text-align:left }
+.drop-box strong { display:block; font-size:19px; font-weight:510; color:var(--accent); letter-spacing:-.035em }
+.drop-box small { display:block; font-size:14px; color:var(--soft); margin-top:4px; font-weight:330 }
+.drop-box.compact { min-height:70px; padding:14px; gap:9px }
+.drop-box.compact span:not(.ripple) { display:flex; align-items:baseline; gap:5px }
+.drop-box.compact strong { font-size:15px }
+.drop-box.compact small { margin:0 }
+.drop-box svg.lucide { color:var(--accent) }
+.drop-box:enabled:hover,.drop-box.dragging { border-color:var(--accent); background:var(--tint) }
+.drop-box:enabled:hover .pages { transform:rotateY(-10deg) rotateZ(4deg) translateY(-4px) }
+.file-summary,.file-controls { justify-content:space-between; gap:12px }
+.file-summary { font-size:13px; color:var(--soft); margin:14px 0 6px; font-variant-numeric:tabular-nums }
+.file-summary button { min-height:32px; font-size:13px; font-weight:350; color:var(--sub) }
+.file-summary button:hover,.file-line .icon:last-child:enabled:hover { color:var(--error) }
+.file-desk progress { display:block; width:100%; accent-color:var(--accent); height:5px }
+.file-list { margin:0; padding:0; background:var(--well); border-radius:15px; border:1px solid var(--stroke); list-style:none }
+.file-list li { padding:13px 15px }
+.file-list li + li { border-top:1px solid var(--stroke) }
+.file-line { gap:5px }
+.file-kind {
+  position:relative; flex:none; width:36px; height:42px; margin-right:9px; display:grid; place-items:end center;
+  font-size:10px; font-weight:560; padding-bottom:6px; letter-spacing:-.03em; color:var(--accent);
+  border-radius:6px; background:color-mix(in srgb,currentColor 14%,transparent);
+  clip-path:polygon(0 0,68% 0,100% 27%,100% 100%,0 100%);
+}
+.file-kind::after { content:""; position:absolute; inset:0 0 auto auto; width:12px; height:12px; background:currentColor; opacity:.47; border-radius:0 0 0 4px }
+.file-kind.docx { color:#77d8ee }
+.file-kind.md { color:#f2c07c }
+[data-theme=light] .file-kind.docx { color:#076680 }
+[data-theme=light] .file-kind.md { color:#8d5508 }
+.file-meta { flex:1; min-width:0; font-size:15px; font-weight:430 }
+.file-meta bdi { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.file-meta > div { gap:5px; font-size:12px; font-weight:350; color:var(--sub); margin-top:3px; flex-wrap:wrap; overflow-wrap:anywhere }
+.file-meta span { margin-right:6px; color:var(--sub) }
+.file-meta svg { height:14px; width:14px; stroke-width:2.4 }
+.file-meta .file-done,.file-line .save-one { color:var(--accent) }
+.file-meta .file-error,.file-desk p.file-error { color:var(--error) }
+.file-desk p.file-error,.skipped,.file-limits { margin-top:10px; font-size:13px; font-weight:310; color:var(--soft); overflow-wrap:anywhere }
+.file-limits + .file-limits { margin-top:5px }
+.file-line .icon { flex:none }
+.file-line .icon[aria-expanded=true] svg { transform:rotate(180deg) }
+.file-preview { margin-top:12px; font-size:12px; color:var(--sub) }
+.file-preview pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:150px; overflow:auto; color:var(--text); font:320 14px/1.6 Geologica,sans-serif }
+.file-controls { margin-top:14px; padding-top:18px; border-top:1px solid var(--line); flex-wrap:wrap }
+.file-controls label { display:flex; align-items:center; gap:12px; color:var(--soft); font-size:14px }
+.file-controls select { font:inherit; font-weight:400; border-radius:10px; background:var(--well); border:1px solid var(--line); padding:10px; color:var(--text); cursor:pointer }
+.file-actions .primary,.file-actions .short { width:auto; padding-inline:22px; margin:0; font-size:15px; height:45px; border-radius:13px }
+.file-actions .primary:disabled { filter:saturate(.55); box-shadow:none }
+.file-local { justify-content:center; gap:7px; color:var(--sub); font-size:12px; margin-top:17px }
+.file-local svg { width:14px; height:14px }
+.working { animation:file-turn 1s linear infinite }
+@keyframes file-turn { to { transform:rotate(360deg) } }
+@media (max-width:760px) {
+  .toolbar-actions { justify-content:space-between; gap:4px }
+  .open-files { font-size:13px; padding-inline:8px; height:33px; gap:6px }
+}
+@media (max-width:565px) {
+  .drop-box { flex-direction:column; gap:8px; padding:12px }
+  .drop-box > span:not(.ripple) { text-align:center }
+  .drop-box .document { scale:.78; margin-block:-9px }
+  .drop-box.compact { flex-direction:row; min-height:50px; padding:9px; gap:6px }
+  .drop-box.compact small { display:none }
+  .file-line { gap:2px }
+  .file-meta span { margin-right:0 }
+  .file-meta > div { gap:3px }
+  .file-summary span { text-wrap:balance }
+  .file-list li { padding:11px 6px 11px 10px }
+  .file-kind { margin-right:6px; height:38px; width:31px; font-size:9px }
+  .file-line .icon { width:31px }
+  .file-meta { font-size:14px }
+  .file-summary,.file-summary button,.file-limits,.skipped { font-size:12px }
+  .file-controls { padding-top:12px; margin-top:8px }
+  .file-controls label { width:100%; justify-content:space-between; font-size:13px }
+  .file-controls select { padding:7px }
+  .file-actions,.file-actions button.primary,.file-actions button.short { width:100% }
+  .file-local { margin-top:11px }
+  dialog:has(.file-desk) header { margin-bottom:5px }
+}
+@media (max-height:490px) {
+  .file-local { display:none }
+  .file-controls { flex-wrap:nowrap }
+  .file-controls label { font-size:0; gap:0; width:auto }
+  .file-controls select { font-size:12px; width:100%; padding:5px }
+  .file-actions { width:auto }
+  .file-actions button.primary,.file-actions button.short { padding-inline:10px; font-size:12px; height:36px }
+}
