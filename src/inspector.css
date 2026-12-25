@@ -1,0 +1,143 @@
+.inspect-tools { display: flex; gap: 8px; align-items: center }
+.inspect-tools .icon:first-child svg { width: 18px; height: 18px }
+.inspect-tools .icon:first-child:enabled { color: var(--accent) }
+dialog:has(.inspector) {
+  width: min(94vw, 1010px);
+  max-width: 96vw;
+  max-height: 94dvh;
+  background: linear-gradient(135deg, var(--mist), transparent 44%),var(--surface);
+}
+dialog:has(.inspector) article { padding: clamp(16px,2.2vw,28px) }
+dialog:has(.inspector) header { margin-bottom: 12px }
+.inspector { --yellow:#f3c87a; --red:#ff9599 }
+[data-theme=light] .inspector { --yellow:#885101; --red:#b72c42 }
+.inspector .fix { --tone: var(--accent) }
+.inspector .choice { --tone:var(--yellow) }
+.inspector .review { --tone:var(--red) }
+.report-bar,.legend,.stepper,.report-bottom,.char-code,.locked strong,.report-bottom p {
+  display:flex;
+  align-items:center;
+}
+.report-bar,.report-bottom,.char-code { justify-content:space-between; gap:12px }
+.legend { flex-wrap:wrap; gap:6px }
+.legend button {
+  font-size:13px;
+  color:var(--soft);
+  height:32px;
+  padding-inline:10px;
+  gap:7px;
+  border:1px solid var(--stroke);
+  background:var(--btn);
+}
+.legend button:enabled:hover { border-color:var(--tone) }
+.legend i { width:7px; height:7px; background:var(--tone); border-radius:50% }
+.legend b { color:var(--tone); font-weight:550 }
+.stepper { flex:none; gap:3px; font-size:13px; font-variant-numeric:tabular-nums }
+.stepper span { text-align:center; min-width:56px }
+.stepper .icon { border:1px solid var(--line); color:var(--text) }
+.review-grid { display:grid; grid-template-columns:minmax(0,1.9fr) minmax(290px,1fr); gap:14px; margin:18px 0 }
+.reading,.detail {
+  padding:20px;
+  height:clamp(300px,44vh,510px);
+  overflow:auto;
+  scrollbar-width:thin;
+  scrollbar-color:var(--line) transparent;
+  border-radius:16px;
+  border:1px solid var(--line);
+  overflow-wrap:anywhere;
+}
+.reading {
+  background:var(--well);
+  white-space:pre-wrap;
+  font-size:16px;
+  font-weight:320;
+  line-height:2;
+  tab-size:4;
+  unicode-bidi:plaintext;
+}
+.reading .mark {
+  min-width:26px;
+  max-width:100%;
+  white-space:normal;
+  overflow-wrap:anywhere;
+  display:inline;
+  font:500 12px/1.65 Geologica,sans-serif;
+  color:var(--tone);
+  vertical-align:1px;
+  background:color-mix(in srgb,var(--tone) 11%,transparent);
+  margin:0 2px;
+  padding:2px 6px;
+  border:1px solid color-mix(in srgb,var(--tone) 37%,transparent);
+  border-radius:6px;
+  direction:ltr;
+  unicode-bidi:isolate;
+}
+.mark[data-active=true] { border-color:var(--tone); box-shadow:0 0 0 2px color-mix(in srgb,var(--tone) 17%,transparent) }
+.detail { display:flex; flex-direction:column; background:linear-gradient(155deg,color-mix(in srgb,var(--tone) 6%,transparent),transparent 75%),var(--btn) }
+.char-code { font-size:12px; color:var(--sub); flex-wrap:wrap; gap:4px }
+.char-code code { font-size:14px; font-weight:600; color:var(--tone) }
+.detail h3,.clear-report h3 { margin:16px 0 8px; font-size:18px; font-weight:530; line-height:1.26 }
+.detail p,.report-bottom p,.clear-report p { font-size:14px; color:var(--soft); font-weight:310 }
+.detail > p { padding-bottom:16px }
+.detail .rule-toggle,.locked { margin-top:auto; padding-top:16px; border-top:1px solid var(--line) }
+.rule-toggle { display:flex; align-items:flex-start; gap:10px; cursor:pointer; font-size:14px; font-weight:460 }
+.rule-toggle input { flex:none; width:17px; height:17px; margin:2px 0; accent-color:var(--accent) }
+.rule-toggle small,.locked p { display:block; font-size:13px; color:var(--sub); line-height:1.45; margin-top:5px; font-weight:320 }
+.alphabets { margin-bottom:16px; font-size:13px; color:var(--sub) }
+.alphabets b { display:block; font-weight:430; color:var(--soft) }
+.locked strong { gap:6px; font-size:14px; font-weight:460; color:var(--tone) }
+.locked svg,.report-bottom p svg { width:16px }
+.report-bottom p { font-size:13px; gap:8px; color:var(--sub) }
+.report-bottom .primary { margin:0; width:auto; padding-inline:18px; font-size:15px; flex:none }
+.clear-report { text-align:center; padding:24px 12px 10px }
+.clear-report svg { width:48px; height:48px; color:var(--accent) }
+.clear-report button { margin-top:24px; padding-inline:22px }
+.presets { flex-wrap:wrap; column-gap:15px; row-gap:0 }
+@media (max-width:760px) {
+  .report-bar { flex-wrap:wrap; gap:8px }
+  .legend { gap:4px }
+  .legend button { font-size:11px; padding-inline:6px; gap:4px; height:30px }
+  .review-grid { grid-template-columns:minmax(0,1fr); gap:10px; margin:10px 0 }
+  .reading { height:clamp(140px,26dvh,295px); font-size:14px; line-height:2.1 }
+  .detail { height:auto; min-height:188px; max-height:36dvh }
+  .reading,.detail { padding:13px }
+  .detail h3 { margin:8px 0 5px; font-size:16px }
+  .detail > p { padding-bottom:10px }
+  .detail .rule-toggle,.locked { padding-top:10px }
+  .detail p, .detail small { font-size:12px }
+  .report-bottom { flex-wrap:wrap; gap:10px }
+  .report-bottom .primary { width:100%; height:43px }
+  .report-bottom p { font-size:12px }
+  dialog:has(.inspector) h2 { font-size:18px }
+  .stepper { margin-left:auto }
+  .stepper button.icon { height:30px; width:32px }
+  .presets button { font-size:12px }
+}
+@media (max-width:390px) {
+  .inspect-tools { gap:3px }
+  .inspect-tools button.icon { width:30px }
+  .inspect-tools [data-tip]:first-child::after { white-space:normal; width:160px }
+}
+@media (max-width: 420px) {
+  .report-bar { gap:4px }
+  .legend { width:100%; justify-content:space-between }
+  .legend button { font-size:11px; padding-inline:5px }
+  .report-bottom p { display:none }
+  .detail { max-height:32dvh; min-height:170px }
+  .reading { height:clamp(124px,25dvh,230px) }
+  dialog:has(.inspector) article { padding:12px }
+  dialog:has(.inspector) header { margin-bottom:6px }
+}
+@media (max-width: 355px) {
+  .legend button { padding-inline:4px; gap:3px; font-size:10px }
+  .legend i { width:5px; height:5px }
+  .report-bar .stepper { margin: 0 auto }
+  dialog:has(.inspector) h2 { font-size:16px }
+}
+
+.rule-list { max-height: max(150px, calc(87dvh - 210px)); overflow: auto; scrollbar-color: var(--line) transparent; scrollbar-width: thin; padding-right: 5px }
+.rule-list label:first-child { border-top: 0 }
+.rule-list label { padding-block: 10px }
+@media (min-width: 760px) {
+  dialog:has(.rule-list) { width: min(94vw, 615px) }
+}

@@ -1,11 +1,12 @@
 import { useLayoutEffect, useMemo, useRef, useState, useEffect, type ReactNode, type MouseEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  ArrowRight, Check, CircleHelp, Clipboard, Copy, Download, Feather, FileCheck2, FileText,
+  ArrowRight, Check, CircleHelp, Clipboard, Copy, Download, Eye, Feather, FileCheck2, FileText,
   FlaskConical, Layers, LockKeyhole, Maximize2, Moon, SlidersHorizontal, Sun, Trash2,
   Undo2, WandSparkles, Zap, Waves, CirclePause,
 } from 'lucide-react'
-import { clean, stats, plural, deep, gentle } from './clean'
+import { clean, stats, plural, deep, gentle, type Settings } from './clean'
+import { Inspector } from './Inspector'
 import { DocumentArt, Ribbon, Sheets } from './Artwork'
 import { Dialog, Filters, Guide, MotionOptions } from './Dialog'
 import { useMotion } from './motion'
@@ -14,10 +15,10 @@ import './effects.css'
 import './glass.css'
 import { Particles } from './Particles'
 
-const sample = 'Добро\u200b пожаловать   в unmark!  \n\nЗдесь  есть невидимые символы,   лишние пробелы и мягкие пере\u00adносы.\n\n\n\nВ глубоком режиме\u00a0исчезнут и лишние пустые строки. А эмодзи 👩🏽‍💻 останется целым.'
+const sample = 'Добро\u200b пожаловать   в unmark!  \n\nЗдесь  есть невидимые символы,   лишние пробелы и мягкие пере\u00adносы.\n\n\n\nВ глубоком режиме\u00a0исчезнут и лишние пустые строки. Эмодзи 👩🏽‍💻 останется целым.\n\nПроверь слово «молoко» — одна буква в нём латинская.'
 const mac = /Mac|iPhone|iPad/.test(navigator.platform)
 const hotkey = mac ? '⌘' : 'Ctrl'
-const titles = { motion: 'Визуальные эффекты', guide: 'Как это работает', filters: 'Свой режим', input: 'Исходный текст', output: 'Результат' }
+const titles = { scanIn: 'Символы исходного текста', scanOut: 'Символы результата', motion: 'Визуальные эффекты', guide: 'Как это работает', filters: 'Свой режим', input: 'Исходный текст', output: 'Результат' }
 const forms = [['символ', 'символа', 'символов'], ['слово', 'слова', 'слов'], ['строка', 'строки', 'строк']]
 
 function Counters({ text }: { text: string }) {
@@ -52,6 +53,7 @@ function App() {
   const [auto, setAuto] = useState(false)
   const [source, setSource] = useState('')
   const [done, setDone] = useState(false)
+  const [requested, setRequested] = useState(false)
   const [undo, setUndo] = useState('')
   const [notice, setNotice] = useState('')
   const [modal, setModal] = useState<keyof typeof titles | null>(null)
@@ -139,6 +141,12 @@ function App() {
     setDone(false)
     setNotice('')
   }
+  useEffect(() => {
+    if (!requested) return
+    setRequested(false)
+    if (!result) return
+    notify(result.changes ? 'Готово · ' + plural(result.changes, ['изменение', 'изменения', 'изменений']) : 'Нет замен по выбранным правилам')
+  }, [requested, result])
   function run() {
     if (!source) {
       input.current?.focus()
@@ -150,8 +158,7 @@ function App() {
     if (window.matchMedia('(max-width: 760px)').matches) {
       panel.current?.scrollIntoView({ block: 'center', behavior: animate ? 'smooth' : 'instant' })
     }
-    const current = result ?? clean(source, options)
-    notify(current.changes ? 'Готово · ' + plural(current.changes, ['изменение', 'изменения', 'изменений']) : 'Текст уже чистый')
+    setRequested(true)
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
@@ -200,6 +207,19 @@ function App() {
     a.download = 'unmark.txt'
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1500)
+  }
+  function inspectButton(key: 'input' | 'output') {
+    const original = key === 'input'
+    return <Tool label={original ? 'Проверить символы исходного текста' : 'Проверить символы результата'}
+      disabled={original ? !source : !text} action={() => setModal(original ? 'scanIn' : 'scanOut')}><Eye/></Tool>
+  }
+  function applyRules(next: Settings) {
+    if (next !== options) {
+      setMode('custom')
+      setCustom(next)
+    }
+    close()
+    run()
   }
   function expand(key: 'input' | 'output') {
     return <Tool label={key === 'input' ? 'Развернуть исходный текст' : 'Развернуть результат'} action={e => {
@@ -264,7 +284,7 @@ function App() {
               <button className="example" onClick={() => { edit(sample); pasted(); input.current?.focus() }}><FlaskConical/>Загрузить пример</button>
             </div>}
           </div>
-          <footer><Counters text={source}/>{expand('input')}</footer>
+          <footer><Counters text={source}/><div className="inspect-tools">{inspectButton('input')}{expand('input')}</div></footer>
         </section>
         <div className={result ? 'bridge ready' : 'bridge'} aria-hidden="true">
           {result ? <Check/> : <ArrowRight/>}
@@ -282,7 +302,7 @@ function App() {
             {result ? <>{modal !== 'output' && outputField}{summary}</>
               : <div className="empty finish"><Sheets/><div className="prompt">Здесь появится очищенный текст</div></div>}
           </div>
-          <footer><Counters text={text}/>{expand('output')}</footer>
+          <footer><Counters text={text}/><div className="inspect-tools">{inspectButton('output')}{expand('output')}</div></footer>
         </section>
         {!!pulse && animate && <i key={pulse} className="transfer" aria-hidden="true"/>}
         <div className="run">
@@ -296,7 +316,10 @@ function App() {
     <div role="status" className={notice ? 'toast show' : 'toast'}>{notice}</div>
     {modal && <Dialog title={titles[modal]} close={close}
       origin={animate && (modal === 'input' || modal === 'output') ? expandedFrom.current : null}>
-      {modal === 'motion' ? <MotionOptions reduced={reduced} selected={preferred} select={select}/> :
+      {modal === 'scanIn' || modal === 'scanOut' ?
+        <Inspector value={modal === 'scanIn' ? source : text} options={options} close={close}
+          apply={modal === 'scanIn' ? applyRules : undefined}/> :
+       modal === 'motion' ? <MotionOptions reduced={reduced} selected={preferred} select={select}/> :
        modal === 'guide' ? <Guide/> : modal === 'filters' ?
         <Filters draft={draft} update={setDraft} apply={() => { setCustom(draft); setMode('custom'); close() }}/> :
         <form className="expanded">{modal === 'input' ? inputField : outputField}

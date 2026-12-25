@@ -1,34 +1,27 @@
-export const rules = {
-  invisible: ['Скрытые символы', 'Убрать пробелы нулевой ширины, BOM и мягкие переносы.'],
-  spaces: ['Повторяющиеся пробелы', 'Оставить один обычный пробел между словами.'],
-  trailing: ['Пробелы в конце строк', 'Убрать пробелы и табуляцию перед переносом строки и в конце текста.'],
-  special: ['Особые пробелы', 'Заменить неразрывные, узкие и другие типографские пробелы обычными.'],
-  tabs: ['Табуляция', 'Заменить табуляцию обычными пробелами.'],
-  lines: ['Пустые строки', 'Оставить максимум одну пустую строку между абзацами.'],
-} as const
-
-export type Settings = Record<keyof typeof rules, boolean>
-export const gentle: Settings = {
-  invisible: true, spaces: true, trailing: true, special: false, tabs: false, lines: false,
-}
-export const deep: Settings = { ...gentle, special: true, tabs: true, lines: true }
+import { findings, type Settings } from './unicode.ts'
+export { rules, deep, gentle, type Settings } from './unicode.ts'
 
 export function clean(source: string, options: Settings) {
-  let text = source
   let changes = 0
-  function apply(pattern: RegExp, replacement: string) {
-    text = text.replace(pattern, () => {
+  let text = source
+  // Removing a soft hyphen can bring two spaces together. Re-evaluate only
+  // whitespace on subsequent passes, always using the current protection map.
+  for (let pass = 0; pass < 3; pass++) {
+    let cursor = 0
+    const parts: string[] = []
+    for (const item of findings(text)) {
+      if (item.locked || !item.rule || !options[item.rule] || item.replacement === undefined) continue
+      if (pass && !['spaces', 'trailing', 'lines'].includes(item.rule)) continue
+      parts.push(text.slice(cursor, item.start), item.replacement)
+      cursor = item.end
       changes++
-      return replacement
-    })
+    }
+    if (!cursor) break
+    parts.push(text.slice(cursor))
+    text = parts.join('')
+    if (!options.spaces && !options.trailing && !options.lines) break
+    if (!/ {2}|[ \t]($|[\n\r\u0085\u2028\u2029])|(?:\r?\n){3}/.test(text)) break
   }
-  // Keep joiners, variation selectors and directional marks intact.
-  if (options.invisible) apply(/[\u200B\uFEFF\u00AD]/gu, '')
-  if (options.special) apply(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/gu, ' ')
-  if (options.tabs) apply(/\t/g, ' ')
-  if (options.trailing) apply(/(?<![ \t])[ \t]+$/gm, '')
-  if (options.spaces) apply(/(?<=\S) {2,}(?=\S)/gu, ' ')
-  if (options.lines) apply(/(?:\r?\n){3,}/g, source.includes('\r\n') ? '\r\n\r\n' : '\n\n')
   return { text, changes }
 }
 
@@ -40,7 +33,7 @@ export function stats(value: string) {
   let count = 0
   for (const _ of graphemes.segment(value)) chars++
   for (const word of words.segment(value)) if (word.isWordLike) count++
-  return [chars, count, value ? value.split(/\r\n?|\n/).length : 0]
+  return [chars, count, value ? value.split(/\r\n?|[\n\u0085\u2028\u2029]/).length : 0]
 }
 
 export function plural(n: number, forms: string[]) {
