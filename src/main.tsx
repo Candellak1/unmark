@@ -1,14 +1,16 @@
-import { useMemo, useRef, useState, useEffect, type ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, useEffect, type ReactNode, type MouseEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   Check, CircleHelp, Clipboard, Copy, Download, Feather, FileCheck2, FileText,
   FlaskConical, Layers, LockKeyhole, Maximize2, Moon, SlidersHorizontal, Sun, Trash2,
-  Undo2, WandSparkles, Zap,
+  Undo2, WandSparkles, Zap, Waves, CirclePause,
 } from 'lucide-react'
 import { clean, stats, plural, deep, gentle } from './clean'
 import { Ribbon, Sheets } from './Artwork'
 import { Dialog, Filters, Guide } from './Dialog'
+import { useMotion } from './motion'
 import './style.css'
+import './effects.css'
 
 const sample = 'Добро\u200b пожаловать   в unmark!  \n\nЗдесь  есть невидимые символы,   лишние пробелы и мягкие пере\u00adносы.\n\n\n\nВ глубоком режиме\u00a0исчезнут и лишние пустые строки. А эмодзи 👩🏽‍💻 останется целым.'
 const mac = /Mac|iPhone|iPad/.test(navigator.platform)
@@ -18,19 +20,22 @@ const forms = [['символ', 'символа', 'символов'], ['сло�
 
 function Counters({ text }: { text: string }) {
   const values = useMemo(() => stats(text), [text])
-  return <div className="counts">{values.map((n, i) => <span key={i}>{plural(n, forms[i])}</span>)}</div>
+  return <div className="counts">{values.map((n, i) => <span key={i}><span key={n}>{plural(n, forms[i])}</span></span>)}</div>
 }
 
 function Tool({ label, children, action, disabled }: {
-  label: string, children: ReactNode, action: () => void, disabled?: boolean
+  label: string, children: ReactNode, action: (e: MouseEvent<HTMLButtonElement>) => void, disabled?: boolean
 }) {
-  return <button aria-label={label} title={label} className="icon" onClick={action} disabled={disabled}>{children}</button>
+  return <button aria-label={label} data-tip={label} className="icon" onClick={action} disabled={disabled}>{children}</button>
 }
 
 function App() {
   const [light, setLight] = useState(() => {
     try { return localStorage.getItem('theme') === 'light' } catch { return false }
   })
+  const { animate, reduced, revealTheme, toggle } = useMotion()
+  const [pulse, setPulse] = useState(0)
+  const [copied, setCopied] = useState(false)
   const [mode, setMode] = useState<'gentle' | 'deep' | 'custom'>('gentle')
   const [custom, setCustom] = useState(gentle)
   const [draft, setDraft] = useState(gentle)
@@ -50,18 +55,26 @@ function App() {
   const text = result?.text ?? ''
   const close = () => setModal(null)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.dataset.theme = light ? 'light' : 'dark'
     try { localStorage.setItem('theme', light ? 'light' : 'dark') } catch { /* private browsing */ }
   }, [light])
   useEffect(() => () => clearTimeout(timer.current), [])
 
-  function notify(message: string) {
+  useEffect(() => {
+    if (!pulse) return
+    const id = window.setTimeout(() => setPulse(0), 720)
+    return () => clearTimeout(id)
+  }, [pulse])
+  useEffect(() => { setCopied(false) }, [text])
+  function notify(message: string, copied = false) {
+    setCopied(copied)
     clearTimeout(timer.current)
     setNotice(message)
-    timer.current = window.setTimeout(() => setNotice(''), 3200)
+    timer.current = window.setTimeout(() => { setNotice(''); setCopied(false) }, 2300)
   }
   function edit(value: string) {
+    setPulse(0)
     setSource(value)
     setUndo('')
     setDone(false)
@@ -74,8 +87,9 @@ function App() {
       return
     }
     setDone(true)
+    if (animate) setPulse(n => n + 1)
     if (window.matchMedia('(max-width: 760px)').matches) {
-      panel.current?.scrollIntoView({ block: 'center' })
+      panel.current?.scrollIntoView({ block: 'center', behavior: animate ? 'smooth' : 'instant' })
     }
     const current = result ?? clean(source, options)
     notify(current.changes ? 'Готово · ' + plural(current.changes, ['изменение', 'изменения', 'изменений']) : 'Текст уже чистый')
@@ -108,7 +122,7 @@ function App() {
   async function copy() {
     try {
       await navigator.clipboard.writeText(text)
-      notify('Результат скопирован')
+      notify('Результат скопирован', true)
     } catch {
       output.current?.select()
       notify('Выбери «Копировать» в меню или нажми ' + hotkey + ' + C')
@@ -128,17 +142,21 @@ function App() {
     spellCheck={false} autoComplete="off" dir="auto" aria-label="Исходный текст" placeholder="Введи или вставь текст сюда…" />
   const outputField = <textarea ref={output} readOnly value={text} dir="auto" aria-label="Результат" spellCheck={false}
     placeholder={result ? 'После очистки поле пустое' : 'Здесь появится очищенный текст'} />
-  const summary = result && <div className="summary" role="status"><Check />{result.changes
-    ? plural(result.changes, ['изменение', 'изменения', 'изменений']) : 'Без изменений'}</div>
+  const summary = result && <div className="summary" role="status"><Check /><span key={result.changes}>{result.changes
+    ? plural(result.changes, ['изменение', 'изменения', 'изменений']) : 'Без изменений'}</span></div>
 
   return <>
-    <Ribbon />
+    <Ribbon animate={animate} light={light} />
     <header className="top">
       <div className="brand"><img src="./mark.svg" alt="" width="36" height="34" />unmark</div>
       <nav>
         <button className="help" aria-label="Как это работает" onClick={() => setModal('guide')}><CircleHelp /><span>Как это работает</span></button>
         <span className="divider"/>
-        <Tool label={light ? 'Тёмная тема' : 'Светлая тема'} action={() => setLight(!light)}>{light ? <Moon/> : <Sun/>}</Tool>
+        <Tool label={reduced ? 'Движение отключено системой' : animate ? 'Отключить анимации' : 'Включить анимации'}
+          action={() => reduced ? notify('Уменьшение движения включено в системе') : toggle()}>
+          {animate ? <Waves/> : <CirclePause/>}
+        </Tool>
+        <Tool label={light ? 'Тёмная тема' : 'Светлая тема'} action={e => revealTheme(e.currentTarget, () => setLight(value => !value))}>{light ? <Moon/> : <Sun/>}</Tool>
       </nav>
     </header>
     <main>
@@ -147,7 +165,8 @@ function App() {
         <p>Убери скрытые символы, лишние пробелы и переносы строк</p>
       </section>
       <div className="toolbar">
-        <div className="modes" role="group" aria-label="Режим очистки">
+        <div className="modes" data-mode={mode} role="group" aria-label="Режим очистки">
+          <span className="selection" aria-hidden="true"/>
           <button aria-pressed={mode === 'gentle'} onClick={() => setMode('gentle')}><Feather />Бережная</button>
           <button aria-pressed={mode === 'deep'} onClick={() => setMode('deep')}><Layers />Глубокая</button>
           <button aria-pressed={mode === 'custom'} onClick={() => { setDraft(mode === 'custom' ? custom : options); setModal('filters') }}><SlidersHorizontal />Свой режим</button>
@@ -166,6 +185,7 @@ function App() {
             </div>
           </header>
           <div className="field">
+            {!!pulse && animate && <i className="scan" key={pulse} aria-hidden="true"/>}
             {modal !== 'input' && inputField}
             {!source && <button className="example" onClick={() => { edit(sample); input.current?.focus() }}><FlaskConical/>Загрузить пример</button>}
           </div>
@@ -174,18 +194,23 @@ function App() {
         <section className="pane" ref={panel}>
           <header><h2><FileCheck2/>Результат</h2>
             <div className="tools">
-              <button className="short" onClick={copy} disabled={!text}><Copy/>Копировать</button>
+              <button className={copied ? 'short copied' : 'short'} onClick={copy} disabled={!text}>
+                {copied ? <Check/> : <Copy/>}Копировать</button>
               <Tool label="Скачать результат в TXT" action={download} disabled={!text}><Download/></Tool>
             </div>
           </header>
           <div className="field">
+            {!!pulse && animate && <div key={pulse} className="settle" aria-hidden="true"><Sheets/></div>}
             {result ? <>{modal !== 'output' && outputField}{summary}</>
               : <div className="empty"><Sheets/>Здесь появится очищенный текст</div>}
           </div>
           <footer><Counters text={text}/>{expand('output')}</footer>
         </section>
+        {!!pulse && animate && <i key={pulse} className="transfer" aria-hidden="true"/>}
         <div className="run">
-          <button className="primary" onClick={run}><WandSparkles/>Очистить текст<kbd aria-hidden="true">{mac ? '⌘' : 'Ctrl'} <span>↵</span></kbd></button>
+          <button className="primary" onClick={run}>
+            {!!pulse && animate && <i className="sweep" key={pulse} aria-hidden="true"/>}
+            <WandSparkles/>Очистить текст<kbd aria-hidden="true">{mac ? '⌘' : 'Ctrl'} <span>↵</span></kbd></button>
         </div>
       </div>
       <div className="privacy"><LockKeyhole/>Текст обрабатывается локально в браузере</div>

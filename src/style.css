@@ -13,15 +13,14 @@
 }
 :root {
   color-scheme: dark;
-  --bg: #0c0f10;
+  --bg: #090e0f;
   --text: #f5f8f7;
   --soft: #bdc3c4;
   --sub: #979fa3;
   --muted: #858e92;
   --accent: #52e5ac;
-  --wave: #29dc98;
-  --bloom: #0ace8018;
-  --paper: #181b1ee8;
+  --bloom: #06e19723;
+  --paper: #141a1ce6;
   --surface: #181c1e;
   --hover: #ffffff0f;
   --stroke: #ffffff17;
@@ -44,8 +43,7 @@
   --sub: #586860;
   --muted: #65756e;
   --accent: #00794d;
-  --wave: #15ac79;
-  --bloom: #0ace8013;
+  --bloom: #07cf8c22;
   --paper: #ffffffed;
   --surface: #fff;
   --hover: #1531290d;
@@ -62,8 +60,6 @@ body:has(dialog[open]) { overflow: hidden }
   min-height: 100svh;
   isolation: isolate;
   position: relative;
-  background: radial-gradient(ellipse 42% 280px at 1% 216px,var(--bloom),transparent),
-              radial-gradient(ellipse 37% 260px at 98% 182px,var(--bloom),transparent);
 }
 button,textarea { font: inherit; letter-spacing: inherit; color: inherit; border: 0; background: none; padding: 0 }
 button {
@@ -92,7 +88,7 @@ nav .icon svg { width: 21px; height: 21px }
 .help { height: 40px; font-weight: 380; gap: 9px }
 .ribbon {
   display: block; position: absolute; width: 100%; height: clamp(332px, 45vh, 480px);
-  top: 0; color: var(--wave); z-index: -1; pointer-events: none;
+  top: 0; z-index: -1; pointer-events: none;
 }
 .intro { text-align: center; padding: clamp(20px, 4.7vh, 72px) 0 clamp(38px, 6.2vh, 80px) }
 h1 { font-size: clamp(42px,4.2vw,64px); font-weight: 510; line-height: 1.13; letter-spacing: -.054em }
@@ -101,7 +97,7 @@ h1 { font-size: clamp(42px,4.2vw,64px); font-weight: 510; line-height: 1.13; let
 .modes { gap: 3px; border: 1px solid var(--stroke); padding: 4px; background: var(--paper); border-radius: 15px; backdrop-filter: blur(18px) }
 .modes button { padding: 0 17px; height: 38px; color: var(--sub); gap: 9px; font-size: 14px; font-weight: 410 }
 .modes button[aria-pressed=true] {
-  background: var(--tint); color: var(--accent); box-shadow: inset 0 0 0 1px #38d6982b;
+  color: var(--accent);
 }
 .auto { color: var(--soft); height: 42px; font-weight: 370; gap: 7px }
 .auto svg { width: 16px; height: 16px }
@@ -111,7 +107,7 @@ h1 { font-size: clamp(42px,4.2vw,64px); font-weight: 510; line-height: 1.13; let
 }
 .switch::after {
   content: ''; display: block; width: 17px; height: 17px; border-radius: 50%; background: #fafafa;
-  box-shadow: 0 1px 3px #0003; transition: transform .2s;
+  box-shadow: 0 1px 3px #0003; transition: transform .38s cubic-bezier(.27,1.7,.44,1);
 }
 .auto[aria-checked=true] .switch { background: #17bb7e }
 .auto[aria-checked=true] .switch::after { transform: translateX(16px) }
@@ -144,13 +140,12 @@ textarea::placeholder { color: var(--muted); opacity: 1 }
   height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
   font-weight: 310; color: var(--muted); pointer-events: none; padding-bottom: 14px; gap: 14px;
 }
-.sheets { width: 103px; height: 84px; color: var(--accent); filter: drop-shadow(0 3px 15px #10da932e) }
 .summary { gap: 5px; font-size: 13px; color: var(--accent); padding: 5px var(--pad) 12px }
 .summary svg { width: 16px }
 footer { margin: 0 var(--pad); border-top: 1px solid var(--stroke); height: 54px }
 footer .icon { margin-right: -8px }
 .counts { color: var(--sub); font-size: 13px; line-height: 1.15; gap: 10px; flex-wrap: wrap; font-weight: 320 }
-.counts span + span::before { content: ''; background: var(--muted); width: 3px; height: 3px; display: inline-block; border-radius: 50%; vertical-align: middle; margin-right: 10px }
+.counts > span + span::before { content: ''; background: var(--muted); width: 3px; height: 3px; display: inline-block; border-radius: 50%; vertical-align: middle; margin-right: 10px }
 .run { grid-column: 1/-1; display: flex; justify-content: center; margin-top: 30px }
 .primary {
   height: 56px; padding: 0 29px; font-size: 17px; font-weight: 540; gap: 11px; border-radius: 16px;
@@ -215,7 +210,7 @@ dialog:has(.expanded) { width: min(94%, 1080px) }
   .tools { gap: 3px }
   .short { padding: 0 9px }
   .counts { font-size: 12px; gap: 7px }
-  .counts span + span::before { margin-right: 7px }
+  .counts > span + span::before { margin-right: 7px }
   .empty { font-size: 14px }
 }
 @media (max-width:760px) {
@@ -227,12 +222,12 @@ dialog:has(.expanded) { width: min(94%, 1080px) }
   .help { width: 34px }
   .help span,kbd { display: none }
   nav .lucide { height: 20px; width: 20px }
-  .ribbon { height: 240px; opacity: .72; mask-image: linear-gradient(90deg,black,transparent 23% 77%,black) }
+  .ribbon { height: 240px }
   .intro { padding: 24px 0 27px }
   h1 { font-size: clamp(32px,8.7vw,41px) }
   .intro p { max-width: 315px; margin: 11px auto 0; font-size: 14px; text-wrap: balance }
   .toolbar { flex-direction: column; align-items: stretch; margin-bottom: 6px; gap: 2px }
-  .modes { justify-content: space-between; gap: 0 }
+  .modes { justify-content: space-between; gap: 3px }
   .modes button { flex: 1; padding-inline: 5px; gap: 6px; font-size: 13px }
   .modes svg { width: 16px; height: 16px }
   .auto { align-self: flex-end; font-size: 13px }
@@ -245,7 +240,6 @@ dialog:has(.expanded) { width: min(94%, 1080px) }
   footer { height: 46px }
   .run { grid-row: 2; margin-top: 0 }
   .run .primary { width: 100%; height: 51px; border-radius: 14px; font-size: 16px }
-  .sheets { width: 82px; height: 67px }
   .empty { gap: 10px; padding-bottom: 5px }
   .privacy { font-size: 12px }
   .expanded footer { gap: 10px }

@@ -1,0 +1,219 @@
+:root {
+  --rim: #b7ffe343;
+  --spring: cubic-bezier(.27, 1.48, .37, 1);
+  --mist: #31e5b008;
+  --hint: #283032;
+  --ink: #e6fff6;
+}
+:root[data-theme=light] {
+  --rim: #58bb985e;
+  --mist: #13d4980b;
+  --hint: #173d31;
+  --ink: #fff;
+}
+#root {
+  background:
+    radial-gradient(ellipse 42% 280px at 1% 216px,var(--bloom),transparent),
+    radial-gradient(ellipse 37% 260px at 98% 172px,var(--bloom),transparent),
+    radial-gradient(ellipse 30% 14% at 50% 91%,var(--mist),transparent);
+}
+#root::before {
+  content: ''; pointer-events: none; position: absolute; inset: 0; z-index: -2; opacity: .044;
+  background: url("data:image/svg+xml,%3Csvg viewBox='0 0 170 170' xmlns='http://www.w3.org/2000/svg' width='170' height='170'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23fff' filter='url(%23n)' d='M0 0h170v170H0z'/%3E%3C/svg%3E");
+}
+.brand img { filter: drop-shadow(0 3px 11px #19e7ab38); transition: transform .45s var(--spring) }
+.brand:hover img { transform: perspective(90px) rotateY(-26deg) rotateZ(-8deg) scale(1.12) }
+.top { position: relative; z-index: 4 }
+nav { gap: 16px }
+nav .icon { margin: 0; border-radius: 50%; width: 38px; height: 38px }
+nav .icon + .icon { margin-left: -10px }
+nav .icon:last-child { background: var(--btn); border: 1px solid var(--line) }
+nav .icon svg { transition: transform .46s var(--spring) }
+nav .icon:hover svg { transform: rotate(20deg) scale(1.08) }
+h1 {
+  font-weight: 565; letter-spacing: -.057em;
+  color: transparent; background: linear-gradient(168deg, var(--text) 45%,color-mix(in srgb,var(--accent) 35%,var(--text)) 83%);
+  background-clip: text; width: fit-content; margin: auto;
+  padding-inline: .04em;
+}
+.intro { animation: enter .6s cubic-bezier(.2,.8,.2,1) backwards }
+.toolbar,.panes,.privacy { animation: enter .54s .08s cubic-bezier(.2,.8,.2,1) backwards }
+@keyframes enter {
+  from { opacity: 0; transform: translateY(9px); filter: blur(6px) }
+  to { opacity: 1; transform: translateY(0); filter: blur(0) }
+}
+button { position: relative; transition: background .18s, color .18s, transform .32s var(--spring), box-shadow .22s }
+button:active:not(:disabled) { transform: scale(.94); transition-duration: .09s }
+.modes { position: relative; background: linear-gradient(160deg, var(--btn), transparent),var(--paper); box-shadow: inset 0 1px var(--stroke) }
+.modes button { flex: 1; min-width: 134px; padding-inline: 12px }
+.selection {
+  position: absolute; inset: 4px auto 4px 4px; width: calc((100% - 14px) / 3);
+  border-radius: 11px; background: linear-gradient(140deg, #5fffa020, transparent), var(--tint);
+  box-shadow: inset 0 0 0 1px #37e29d42, inset 0 1px 0 #b5ffe443, 0 3px 14px #11fbac09;
+  transition: transform .44s cubic-bezier(.31,1.32,.42,1);
+}
+[data-mode=deep] .selection { transform: translateX(calc(100% + 3px)) }
+[data-mode=custom] .selection { transform: translateX(calc(200% + 6px)) }
+.auto[aria-checked=true] svg { color: var(--accent); fill: currentColor; animation: pop .38s var(--spring) }
+.auto[aria-checked=true] .switch { box-shadow: 0 0 18px #3de5a530 }
+.panes { position: relative }
+.pane {
+  position: relative; isolation: isolate;
+  background: linear-gradient(160deg, var(--btn),transparent 40%),var(--paper);
+  box-shadow: var(--shadow), inset 0 1px #ffffff08;
+  transition: box-shadow .34s, border-color .34s;
+}
+.pane::before,.pane::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+}
+.pane::before {
+  background: linear-gradient(132deg,var(--rim),transparent 23% 72%,var(--stroke)); padding: 1px;
+  mask: linear-gradient(white 0 0) content-box,linear-gradient(white 0 0);
+  mask-composite: exclude;
+}
+.pane::after {
+  background: radial-gradient(360px circle at var(--x,50%) var(--y,50%),#4df0bb0c, transparent);
+  opacity: 0; transition: opacity .32s; z-index: -1;
+}
+.pane:focus-within { box-shadow: var(--shadow), 0 0 0 3px #23efaf09, inset 0 0 38px var(--mist) }
+.pane:focus-within h2 svg { filter: drop-shadow(0 0 6px #17dd8c60) }
+.pane header { background: linear-gradient(116deg,var(--mist),transparent 65%) }
+textarea,dialog { scrollbar-color: color-mix(in srgb,var(--accent) 37%,transparent) transparent; scrollbar-width: thin }
+.primary {
+  isolation: isolate; overflow: hidden;
+  background: linear-gradient(115deg,#89f8c5,#43ed9f 47%,#35daaa);
+  box-shadow: 0 7px 42px #1ceaaa25, inset 0 1px 1px #ffffffa6, inset 0 -2px 2px #0f835052;
+}
+.primary::before,.short::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit; opacity: 0;
+  background: radial-gradient(90px circle at var(--x,50%) var(--y,50%),#ffffff4d,transparent); transition: opacity .25s;
+}
+.short::before { background: radial-gradient(65px circle at var(--x,50%) var(--y,50%),var(--hover),transparent) }
+.short.copied { color: var(--accent); border-color: var(--accent) }
+.copied svg,.summary svg { animation: pop .38s var(--spring) }
+@keyframes pop { from { opacity: 0; transform: rotate(-35deg) scale(.5) } }
+.counts span span,.summary span { display: inline-block; animation: count .23s ease-out; font-variant-numeric: tabular-nums }
+@keyframes count { from { color: var(--accent); transform: translateY(2px) } }
+[data-tip]::after {
+  content: attr(data-tip); position: absolute; z-index: 5; top: calc(100% + 6px); right: 0;
+  background: var(--hint); color: var(--ink); font-size: 12px; font-weight: 350; border-radius: 8px;
+  box-shadow: 0 6px 24px #0002; padding: 6px 10px; white-space: nowrap; border: 1px solid #ffffff1b;
+  opacity: 0; transform: translateY(-4px); pointer-events: none;
+  transition: opacity .16s, transform .16s; visibility: hidden;
+}
+footer [data-tip]::after { top: auto; bottom: calc(100% + 6px) }
+[data-tip]:focus-visible::after { opacity: 1; transform: none; visibility: visible }
+@media (hover: hover) {
+  [data-tip]:hover::after { opacity: 1; transform: none; transition-delay: .34s; visibility: visible }
+  .pane:hover::after,.primary:hover::before,.short:enabled:hover::before { opacity: 1 }
+  .run button:hover svg { animation: wave .7s ease-out }
+}
+@keyframes wave { 25% { transform: rotate(-15deg) } 60% { transform: rotate(13deg) } }
+
+.ribbon { mask-image: linear-gradient(transparent 8%,black 27% 84%,transparent) }
+
+/* Three planes rotate in one perspective space. Each rim is offset from its face. */
+.sculpture {
+  width: 148px; height: 114px; position: relative; flex: none; perspective: 640px;
+  background: radial-gradient(ellipse closest-side, #3bffb823, transparent);
+}
+.floating,.stack,.plate { position: absolute; transform-style: preserve-3d }
+.floating { inset: 0; animation: hover-stack 5.5s ease-in-out infinite }
+.stack {
+  width: 78px; height: 78px; left: calc(50% - 39px); top: calc(50% - 39px);
+  transform: rotateX(58deg) rotateZ(-38deg); transition: transform .65s ease-out;
+}
+.pane:hover .stack { transform: rotateX(calc(58deg + var(--pitch,0deg))) rotateZ(calc(-38deg + var(--roll,0deg))) }
+.plate {
+  inset: 0; border-radius: 16px; border: 1.8px solid #77ffd6;
+  background: linear-gradient(132deg,#9cffd87a,#16e1bb30 29%,#95ffe84f 56%,#06c18945 61%,#29e49673);
+  box-shadow: inset 2px 3px 4px #effff756, inset -2px -3px 6px #22fdb665, 0 0 26px #23ffbf21;
+}
+.plate::before {
+  content: ''; position: absolute; inset: -1px; border-radius: inherit;
+  transform: translateZ(-5px); border: 1.5px solid #1ee595;
+  background: linear-gradient(145deg,#79ffd85c,transparent 58%,#05d99787);
+}
+.middle { border-color: #3ae9b4; background: linear-gradient(145deg,#70fece50,#0ab9ac26 60%,#0aaf8355) }
+.base { transform: translateZ(-22px); border-color: #25bf9f; background: linear-gradient(80deg,#18857973,#07926111); box-shadow: 0 8px 26px #10b18438 }
+.cover {
+  transform: translateZ(22px); display: flex; flex-direction: column; justify-content: center;
+  gap: 7px; padding: 16px;
+}
+.cover b { height: 3px; border-radius: 4px; background: #d3fff2cb; box-shadow: 0 0 5px #8effdd67 }
+.cover b:last-child { width: 58% }
+.stars { position: absolute; width: 33px; right: 1px; top: 0; fill: var(--accent); filter: drop-shadow(0 0 10px #52f8ae7a); animation: sparkle 4s ease-in-out infinite }
+[data-theme=light] .plate { border-color: #13b483; box-shadow: inset 0 0 15px #1aca9a38, 0 7px 24px #00865d23 }
+[data-theme=light] .cover b { background: #059671ad }
+@keyframes hover-stack { 0%,100% { transform: translateY(2px) } 50% { transform: translateY(-5px) } }
+@keyframes sparkle { 0%,100% { opacity: .78; transform: scale(.85) } 50% { opacity: 1; transform: scale(1.08) rotate(8deg) } }
+
+/* Cleaning runs synchronously. All animation layers are decorative. */
+.sweep,.scan,.transfer,.settle { position: absolute; pointer-events: none; z-index: 2; opacity: 0 }
+.sweep { inset: -20% 0; background: linear-gradient(110deg, transparent 32%,#fff9,transparent 65%); animation: sweep .4s ease-out }
+.scan {
+  height: 100%; width: 100%; left: 0; top: 0; transform-origin: top;
+  background: linear-gradient(transparent 65%,#29e49922 99%,var(--accent));
+  animation: scan .39s ease-in-out;
+}
+.transfer {
+  width: 88px; height: 3px; border-radius: 100%; top: 48%; left: calc(50% - 44px);
+  background: linear-gradient(90deg, transparent,#28e7ad, #cdffdf 89%,transparent);
+  box-shadow: 0 0 17px #41ffadbd; animation: sweep .32s .15s ease-in-out;
+}
+.settle { inset: 0; display: grid; place-items: center; animation: settle .49s ease-in forwards }
+.settle .cover,.settle .base { animation: fold .3s ease-in forwards }
+.pane:has(.settle) { animation: flash .42s .25s ease-out }
+@keyframes sweep { from { transform: translateX(-100%) } 35%,60% { opacity: 1 } to { transform: translateX(100%) } }
+@keyframes scan { from { transform: translateY(-100%) } 20%,75% { opacity: 1 } to { transform: translateY(0) } }
+@keyframes settle { from { transform: translateY(-18px); opacity: .8 } to { opacity: 0; transform: scale(.58) } }
+@keyframes fold { to { transform: translateZ(0) } }
+@keyframes flash { 30% { border-color: var(--accent); box-shadow: inset 0 0 42px #38edac22,0 0 18px #3effba1f } }
+.toast { z-index: 6; bottom: 24px; transition: transform .36s var(--spring), opacity .2s; transform: translate(-50%,16px) scale(.96) }
+dialog[open] { animation: open .31s cubic-bezier(.18,.84,.29,1.1) }
+dialog[open]::backdrop { animation: shade .24s ease-out }
+@keyframes open { from { transform: scale(.95) translateY(12px); opacity: 0 } }
+@keyframes shade { from { opacity: 0 } }
+
+::view-transition-old(root),::view-transition-new(root) { animation: none; mix-blend-mode: normal }
+::view-transition-new(root) { animation: circle .52s cubic-bezier(.33,.85,.39,1) both }
+@keyframes circle {
+  from { clip-path: circle(0 at var(--origin)) }
+  to { clip-path: circle(var(--radius) at var(--origin)) }
+}
+@media (max-height: 740px), (max-width: 760px) {
+  .sculpture { scale: .78 }
+  .empty { gap: 1px; padding-bottom: 6px }
+}
+@media (min-width: 761px) {
+  .toast { left: auto; right: 24px; transform: translateY(10px) scale(.96) }
+  .toast.show { transform: none }
+}
+@media (max-width: 760px) {
+  nav { gap: 8px }
+  nav .icon + .icon { margin-left: 0 }
+  .modes button { min-width: 0; padding: 0 2px }
+  .panes { animation-name: open }
+  .transfer { display: none }
+  .ribbon { mask-image: linear-gradient(transparent 15%,black 35% 77%,transparent); opacity: .9 }
+  .floating { animation-duration: 7s }
+  .pane { backdrop-filter: none }
+  .top [data-tip]::after { white-space: normal; width: max-content; max-width: 170px }
+}
+@media (max-width: 355px) {
+  .modes button { font-size: 11.5px }
+  nav { gap: 4px }
+}
+@media (forced-colors: active) {
+  h1 { color: CanvasText }
+  .modes button[aria-pressed=true] { border: 1px solid Highlight }
+}
+:root[data-hidden] *, :root[data-hidden] *::before, :root[data-hidden] *::after { animation-play-state: paused !important }
+:root[data-motion=off] *, :root[data-motion=off] *::before, :root[data-motion=off] *::after,
+:root[data-motion=off] dialog::backdrop { animation: none !important; transition: none !important }
+:root[data-motion=off] :is(button,.brand img,nav .icon svg) { transform: none !important }
+:root[data-motion=off] :is(.pane,.short,.primary)::after,
+:root[data-motion=off] :is(.short,.primary)::before { opacity: 0 }
+@media (prefers-reduced-motion: reduce) {
+  *,*::before,*::after,dialog::backdrop { animation: none !important; transition: none !important }
+}
