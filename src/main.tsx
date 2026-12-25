@@ -1,21 +1,23 @@
 import { useLayoutEffect, useMemo, useRef, useState, useEffect, type ReactNode, type MouseEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  Check, CircleHelp, Clipboard, Copy, Download, Feather, FileCheck2, FileText,
+  ArrowRight, Check, CircleHelp, Clipboard, Copy, Download, Feather, FileCheck2, FileText,
   FlaskConical, Layers, LockKeyhole, Maximize2, Moon, SlidersHorizontal, Sun, Trash2,
   Undo2, WandSparkles, Zap, Waves, CirclePause,
 } from 'lucide-react'
 import { clean, stats, plural, deep, gentle } from './clean'
-import { Ribbon, Sheets } from './Artwork'
-import { Dialog, Filters, Guide } from './Dialog'
+import { DocumentArt, Ribbon, Sheets } from './Artwork'
+import { Dialog, Filters, Guide, MotionOptions } from './Dialog'
 import { useMotion } from './motion'
 import './style.css'
 import './effects.css'
+import './glass.css'
+import { Particles } from './Particles'
 
 const sample = 'Добро\u200b пожаловать   в unmark!  \n\nЗдесь  есть невидимые символы,   лишние пробелы и мягкие пере\u00adносы.\n\n\n\nВ глубоком режиме\u00a0исчезнут и лишние пустые строки. А эмодзи 👩🏽‍💻 останется целым.'
 const mac = /Mac|iPhone|iPad/.test(navigator.platform)
 const hotkey = mac ? '⌘' : 'Ctrl'
-const titles = { guide: 'Как это работает', filters: 'Свой режим', input: 'Исходный текст', output: 'Результат' }
+const titles = { motion: 'Визуальные эффекты', guide: 'Как это работает', filters: 'Свой режим', input: 'Исходный текст', output: 'Результат' }
 const forms = [['символ', 'символа', 'символов'], ['слово', 'слова', 'слов'], ['строка', 'строки', 'строк']]
 
 function Counters({ text }: { text: string }) {
@@ -33,7 +35,15 @@ function App() {
   const [light, setLight] = useState(() => {
     try { return localStorage.getItem('theme') === 'light' } catch { return false }
   })
-  const { animate, reduced, revealTheme, toggle } = useMotion()
+  const { animate, preferred, quality, reduced, revealTheme, select } = useMotion()
+  const [storm, setStorm] = useState(false)
+  const [dust, setDust] = useState(false)
+  const taps = useRef<number[]>([])
+  const expandedFrom = useRef<DOMRect | null>(null)
+  const selection = useRef<{
+    which: 'input' | 'output', start: number, end: number, top: number, height: number,
+  } | null>(null)
+  const previous = useRef<{ top: number, expandedTop: number, length: number } | null>(null)
   const [pulse, setPulse] = useState(0)
   const [copied, setCopied] = useState(false)
   const [mode, setMode] = useState<'gentle' | 'deep' | 'custom'>('gentle')
@@ -53,7 +63,55 @@ function App() {
   const result = useMemo(() => source && (auto || done) ? clean(source, options) : null,
     [source, auto, done, options])
   const text = result?.text ?? ''
-  const close = () => setModal(null)
+  function close() {
+    if (modal === 'input' || modal === 'output') rememberSelection(modal)
+    setModal(null)
+  }
+  function rememberSelection(which: 'input' | 'output') {
+    const field = which === 'input' ? input.current : output.current
+    if (!field) return
+    selection.current = {
+      which, start: field.selectionStart, end: field.selectionEnd,
+      top: field.scrollTop, height: field.scrollHeight,
+    }
+  }
+  useLayoutEffect(() => {
+    const memo = selection.current
+    if (!memo) return
+    selection.current = null
+    const field = memo.which === 'input' ? input.current : output.current
+    if (!field) return
+    field.setSelectionRange(memo.start, memo.end)
+    // A wider editor wraps lines differently. Preserve the exact old offset on a round trip.
+    const original = previous.current
+    const unchanged = original && original.length === field.value.length && Math.abs(original.expandedTop - memo.top) < 2
+    const top = !modal && unchanged ? original.top : memo.top * field.scrollHeight / Math.max(1, memo.height)
+    field.scrollTop = top
+    const frame = requestAnimationFrame(() => {
+      field.scrollTop = top
+      previous.current = modal ? { top: memo.top, expandedTop: field.scrollTop, length: field.value.length } : null
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [modal])
+  function logoTap() {
+    const now = performance.now()
+    taps.current = [...taps.current.filter(t => now - t < 2400), now]
+    if (taps.current.length < 5 || storm) return
+    taps.current = []
+    if (animate) setStorm(true)
+    else notify('Пасхалка найдена! Анимации сейчас выключены.')
+  }
+  useEffect(() => {
+    if (!storm) return
+    if (!animate) { setStorm(false); return }
+    const timer = setTimeout(() => setStorm(false), 2600)
+    return () => clearTimeout(timer)
+  }, [storm, animate])
+  useEffect(() => {
+    if (!dust) return
+    const timer = setTimeout(() => setDust(false), 710)
+    return () => clearTimeout(timer)
+  }, [dust])
 
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = light ? 'light' : 'dark'
@@ -75,6 +133,7 @@ function App() {
   }
   function edit(value: string) {
     setPulse(0)
+    setDust(false)
     setSource(value)
     setUndo('')
     setDone(false)
@@ -104,6 +163,12 @@ function App() {
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
   })
+  function pasted() {
+    const field = input.current
+    if (!field || !animate) return
+    field.classList.remove('pasted')
+    requestAnimationFrame(() => field.classList.add('pasted'))
+  }
   async function paste() {
     const field = input.current!
     const start = field.selectionStart
@@ -113,6 +178,7 @@ function App() {
       if (!value) return notify('В буфере обмена нет текста')
       if (field.value !== source || !field.isConnected) return
       edit(source.slice(0, start) + value + source.slice(end))
+      pasted()
       requestAnimationFrame(() => { field.focus(); field.setSelectionRange(start + value.length, start + value.length) })
     } catch {
       field.focus()
@@ -136,9 +202,13 @@ function App() {
     setTimeout(() => URL.revokeObjectURL(a.href), 1500)
   }
   function expand(key: 'input' | 'output') {
-    return <Tool label={key === 'input' ? 'Развернуть исходный текст' : 'Развернуть результат'} action={() => setModal(key)}><Maximize2 /></Tool>
+    return <Tool label={key === 'input' ? 'Развернуть исходный текст' : 'Развернуть результат'} action={e => {
+      rememberSelection(key)
+      expandedFrom.current = e.currentTarget.closest('.pane')!.getBoundingClientRect()
+      setModal(key)
+    }}><Maximize2 /></Tool>
   }
-  const inputField = <textarea ref={input} value={source} onChange={e => edit(e.target.value)}
+  const inputField = <textarea ref={input} value={source} onPaste={pasted} onAnimationEnd={e => e.currentTarget.classList.remove('pasted')} onChange={e => edit(e.target.value)}
     spellCheck={false} autoComplete="off" dir="auto" aria-label="Исходный текст" placeholder="Введи или вставь текст сюда…" />
   const outputField = <textarea ref={output} readOnly value={text} dir="auto" aria-label="Результат" spellCheck={false}
     placeholder={result ? 'После очистки поле пустое' : 'Здесь появится очищенный текст'} />
@@ -146,14 +216,14 @@ function App() {
     ? plural(result.changes, ['изменение', 'изменения', 'изменений']) : 'Без изменений'}</span></div>
 
   return <>
-    <Ribbon animate={animate} light={light} />
+    <Ribbon quality={quality} light={light} />
+    {storm && animate && <Particles light={light} storm balanced={quality === 'balanced'}/>}
     <header className="top">
-      <div className="brand"><img src="./mark.svg" alt="" width="36" height="34" />unmark</div>
+      <button className="brand" onClick={logoTap} aria-label="unmark"><img src="./mark.svg" alt="" width="36" height="34" />unmark</button>
       <nav>
         <button className="help" aria-label="Как это работает" onClick={() => setModal('guide')}><CircleHelp /><span>Как это работает</span></button>
         <span className="divider"/>
-        <Tool label={reduced ? 'Движение отключено системой' : animate ? 'Отключить анимации' : 'Включить анимации'}
-          action={() => reduced ? notify('Уменьшение движения включено в системе') : toggle()}>
+        <Tool label={titles.motion} action={() => setModal('motion')}>
           {animate ? <Waves/> : <CirclePause/>}
         </Tool>
         <Tool label={light ? 'Тёмная тема' : 'Светлая тема'} action={e => revealTheme(e.currentTarget, () => setLight(value => !value))}>{light ? <Moon/> : <Sun/>}</Tool>
@@ -176,22 +246,30 @@ function App() {
         </button>
       </div>
       <div className="panes">
-        <section className="pane">
+        <section className="pane source">
           <header><h2><FileText/>Исходный текст</h2>
             <div className="tools">
               <button className="short" onClick={paste}><Clipboard/>Вставить</button>
               {undo ? <Tool label="Вернуть удалённый текст" action={() => edit(undo)}><Undo2/></Tool>
-                : <Tool label="Удалить исходный текст" action={() => { edit(''); setUndo(source); input.current?.focus() }} disabled={!source}><Trash2/></Tool>}
+                : <Tool label="Удалить исходный текст" action={() => { edit(''); setUndo(source); setDust(quality === 'max'); input.current?.focus() }} disabled={!source}><Trash2/></Tool>}
             </div>
           </header>
           <div className="field">
             {!!pulse && animate && <i className="scan" key={pulse} aria-hidden="true"/>}
             {modal !== 'input' && inputField}
-            {!source && <button className="example" onClick={() => { edit(sample); input.current?.focus() }}><FlaskConical/>Загрузить пример</button>}
+            {dust && quality === 'max' && <Particles light={light} balanced={false}/>}
+            {!source && <div className="empty start">
+              <DocumentArt/>
+              <div className="prompt">Введи или вставь текст <kbd>{hotkey} V</kbd></div>
+              <button className="example" onClick={() => { edit(sample); pasted(); input.current?.focus() }}><FlaskConical/>Загрузить пример</button>
+            </div>}
           </div>
           <footer><Counters text={source}/>{expand('input')}</footer>
         </section>
-        <section className="pane" ref={panel}>
+        <div className={result ? 'bridge ready' : 'bridge'} aria-hidden="true">
+          {result ? <Check/> : <ArrowRight/>}
+        </div>
+        <section className="pane result" ref={panel}>
           <header><h2><FileCheck2/>Результат</h2>
             <div className="tools">
               <button className={copied ? 'short copied' : 'short'} onClick={copy} disabled={!text}>
@@ -202,7 +280,7 @@ function App() {
           <div className="field">
             {!!pulse && animate && <div key={pulse} className="settle" aria-hidden="true"><Sheets/></div>}
             {result ? <>{modal !== 'output' && outputField}{summary}</>
-              : <div className="empty"><Sheets/>Здесь появится очищенный текст</div>}
+              : <div className="empty finish"><Sheets/><div className="prompt">Здесь появится очищенный текст</div></div>}
           </div>
           <footer><Counters text={text}/>{expand('output')}</footer>
         </section>
@@ -216,12 +294,14 @@ function App() {
       <div className="privacy"><LockKeyhole/>Текст обрабатывается локально в браузере</div>
     </main>
     <div role="status" className={notice ? 'toast show' : 'toast'}>{notice}</div>
-    {modal && <Dialog title={titles[modal]} close={close}>
-      {modal === 'guide' ? <Guide/> : modal === 'filters' ?
+    {modal && <Dialog title={titles[modal]} close={close}
+      origin={animate && (modal === 'input' || modal === 'output') ? expandedFrom.current : null}>
+      {modal === 'motion' ? <MotionOptions reduced={reduced} selected={preferred} select={select}/> :
+       modal === 'guide' ? <Guide/> : modal === 'filters' ?
         <Filters draft={draft} update={setDraft} apply={() => { setCustom(draft); setMode('custom'); close() }}/> :
-        <div className="expanded">{modal === 'input' ? inputField : outputField}
-          <footer><Counters text={modal === 'input' ? source : text}/><button className="short" onClick={close}>Готово</button></footer>
-        </div>}
+        <form className="expanded">{modal === 'input' ? inputField : outputField}
+          <footer><Counters text={modal === 'input' ? source : text}/><button type="submit" className="short">Готово</button></footer>
+        </form>}
     </Dialog>}
   </>
 }

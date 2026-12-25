@@ -1,15 +1,17 @@
-<svg viewBox="0 0 44 41" fill="none" xmlns="http://www.w3.org/2000/svg">
+<svg viewBox="0 0 44 42" fill="none" xmlns="http://www.w3.org/2000/svg">
   <defs>
-    <linearGradient id="glass" x1="30" y1="2" x2="11" y2="36" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#b0ffdc"/><stop offset=".26" stop-color="#59f6b6"/>
-      <stop offset=".55" stop-color="#1ccd8b"/><stop offset=".8" stop-color="#49ffbb"/><stop offset="1" stop-color="#10bc91"/>
+    <linearGradient id="glass" x1=".9" y1="0" x2=".1" y2="1">
+      <stop stop-color="#bfffea"/><stop offset=".25" stop-color="#50f1b5"/>
+      <stop offset=".46" stop-color="#13c989"/><stop offset=".57" stop-color="#00aa7f"/>
+      <stop offset=".76" stop-color="#5fffbe"/><stop offset="1" stop-color="#18c89c"/>
     </linearGradient>
-    <linearGradient id="side" x2=".8" y2=".6">
-      <stop stop-color="#03c87e"/><stop offset=".65" stop-color="#008663"/><stop offset="1" stop-color="#09695a"/>
+    <linearGradient id="side" x1=".05" y1="0" x2=".7" y2="1">
+      <stop stop-color="#20dda4"/><stop offset=".64" stop-color="#008a61"/><stop offset="1" stop-color="#046455"/>
     </linearGradient>
     <path id="u" d="M7.5 3.5h9.2L11 21.3c-1.6 5.2 1.6 7.6 6 7.6 4.8 0 7.8-2.8 9.2-7.4l5.6-18H41l-6.2 20C32 32.6 25.9 37 15.9 37 4.9 37-1.4 30.6 2 20Z"/>
   </defs>
-  <use href="#u" transform="translate(1 2.5)" fill="url(#side)"/>
-  <use href="#u" fill="url(#glass)" stroke="#daffed" stroke-opacity=".5" stroke-width=".7"/>
+  <use href="#u" transform="translate(1 3)" fill="url(#side)"/>
+  <use href="#u" fill="url(#glass)" stroke="#daffed" stroke-opacity=".6" stroke-width=".7"/>
   <path d="M20.6 3.5h7.3L22 22.2c-1 3.2-3.1 4.2-5.3 3.8-1.8-.4-2.7-1.8-1.9-4.4Z" fill="url(#side)" stroke="#3afba7" stroke-width=".7"/>
+  <path d="M8 5L3.5 20M32.5 5L27 22M21 5L17 17" stroke="#c6ffef" stroke-opacity=".8" stroke-linecap="round"/>
 </svg>

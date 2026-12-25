@@ -1,21 +1,43 @@
-import { useEffect, useRef, type ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { useLayoutEffect, useRef, type ReactNode } from 'react'
+import { CirclePause, Waves, Sparkles, X } from 'lucide-react'
+import type { Quality } from './motion'
 import { gentle, deep, rules, type Settings } from './clean'
 
-export function Dialog({ title, children, close }: {
-  title: string, children: ReactNode, close: () => void
+export function Dialog({ title, children, close, origin }: {
+  title: string, children: ReactNode, close: () => void, origin: DOMRect | null
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    const el = ref.current!
-    el.showModal()
-    return () => el.close()
+  const closing = useRef(false)
+  useLayoutEffect(() => {
+    const dialog = ref.current!
+    dialog.showModal()
+    const editor = dialog.querySelector('textarea')
+    editor?.focus({ preventScroll: true })
+    if (origin && editor) {
+      const r = dialog.getBoundingClientRect()
+      const x = origin.left + origin.width / 2 - r.left - r.width / 2
+      const y = origin.top + origin.height / 2 - r.top - r.height / 2
+      dialog.style.setProperty('--from', `translate(${x}px,${y}px) scale(${origin.width/r.width},${origin.height/r.height})`)
+    }
+    return () => dialog.close()
   }, [])
-  return <dialog ref={ref} aria-labelledby="modal-heading" onCancel={close}
-    onClick={e => { if (e.target === e.currentTarget) close() }}>
+  function dismiss() {
+    const el = ref.current!
+    if (!origin || !el.style.getPropertyValue('--from')) return close()
+    if (closing.current) return
+    closing.current = true
+    const animation = el.animate([{ transform: 'none' }, {
+      transform: el.style.getPropertyValue('--from'), opacity: .2,
+    }], { duration: 185, easing: 'ease-in' })
+    animation.onfinish = close
+    animation.oncancel = close
+  }
+  return <dialog ref={ref} aria-labelledby="modal-heading" onCancel={e => { e.preventDefault(); dismiss() }}
+    onSubmit={e => { e.preventDefault(); dismiss() }}
+    onClick={e => { if (e.target === e.currentTarget) dismiss() }}>
     <article>
       <header><h2 id="modal-heading">{title}</h2>
-        <button className="icon" aria-label="Закрыть" onClick={close}><X /></button>
+        <button className="icon" aria-label="Закрыть" onClick={dismiss}><X /></button>
       </header>
       {children}
     </article>
@@ -51,4 +73,24 @@ export function Filters({ draft, update, apply }: {
       </label>)}
     <button className="primary" onClick={apply} disabled={!Object.values(draft).some(Boolean)}>Применить настройки</button>
   </>
+}
+
+const choices = [
+  ['off', 'Минимальный', 'Статичный фон без анимаций', CirclePause],
+  ['balanced', 'Сбалансированный', 'Мягкие переходы и лёгкие волны', Waves],
+  ['max', 'Максимальный', 'Объём, блики и интерактивные частицы', Sparkles],
+] as const
+
+export function MotionOptions({ selected, reduced, select }: {
+  selected: Quality, reduced: boolean, select: (next: Quality) => void
+}) {
+  return <div className="qualities" role="radiogroup" aria-label="Уровень эффектов">
+    {choices.map(([value, name, description, Icon]) =>
+      <label key={value}>
+        <Icon/>
+        <span>{name}<small>{description}</small></span>
+        <input type="radio" name="quality" value={value} checked={value === selected} onChange={() => select(value)}/>
+      </label>)}
+    <p>{reduced ? 'В системе включено уменьшение движения. Выбранные эффекты появятся после его отключения.' : 'Настройка сохраняется в этом браузере.'}</p>
+  </div>
 }

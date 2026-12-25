@@ -1,54 +1,102 @@
 import { useLayoutEffect, useState } from 'react'
 import { flushSync } from 'react-dom'
 
+export type Quality = 'off' | 'balanced' | 'max'
 const root = document.documentElement
 const system = matchMedia('(prefers-reduced-motion: reduce)')
+const compact = matchMedia('(max-width: 760px), (pointer: coarse)')
+
+function storedQuality(): Quality | null {
+  try {
+    const saved = localStorage.getItem('motion')
+    if (saved === 'off' || saved === 'balanced' || saved === 'max') return saved
+  } catch { /* local storage can be blocked */ }
+  return null
+}
+
+function pointerEffects(full: boolean) {
+  const primary = document.querySelector<HTMLElement>('.run .primary')!
+  const panes = document.querySelectorAll<HTMLElement>('.pane')
+  function follow(e: PointerEvent) {
+    if (e.pointerType !== 'mouse' || !(e.target instanceof Element)) return
+    const pane = e.target.closest<HTMLElement>('.pane')
+    const button = e.target.closest<HTMLElement>('button')
+    for (const element of [pane, button]) {
+      if (!element) continue
+      const rect = element.getBoundingClientRect()
+      const x = e.clientX - rect.left, y = e.clientY - rect.top
+      element.style.setProperty('--x', x + 'px')
+      element.style.setProperty('--y', y + 'px')
+      if (!full) continue
+      const dx = x / rect.width - .5, dy = y / rect.height - .5
+      if (element === primary) {
+        element.style.setProperty('--mx', dx * 11 + 'px')
+        element.style.setProperty('--my', dy * 6 + 'px')
+      }
+      if (element === pane) {
+        pane.style.setProperty('--pitch', dy * -17 + 'deg')
+        pane.style.setProperty('--roll', dx * 30 + 'deg')
+      }
+    }
+  }
+  // Clip the expanding ring independently of tooltips and focus outlines.
+  function ripple(e: PointerEvent) {
+    if (e.button !== 0 || !(e.target instanceof Element)) return
+    const button = e.target.closest<HTMLButtonElement>('button:enabled')
+    if (!button || button.classList.contains('brand')) return
+    const rect = button.getBoundingClientRect()
+    const mask = document.createElement('span')
+    mask.className = 'ripple'
+    mask.setAttribute('aria-hidden', 'true')
+    mask.style.setProperty('--rx', e.clientX - rect.left + 'px')
+    mask.style.setProperty('--ry', e.clientY - rect.top + 'px')
+    button.append(mask)
+    mask.addEventListener('animationend', () => mask.remove(), { once: true })
+    mask.addEventListener('animationcancel', () => mask.remove(), { once: true })
+  }
+  document.addEventListener('pointermove', follow)
+  if (full) document.addEventListener('pointerdown', ripple)
+  return () => {
+    document.removeEventListener('pointermove', follow)
+    document.removeEventListener('pointerdown', ripple)
+    document.querySelectorAll('.ripple').forEach(el => el.remove())
+    panes.forEach(p => { p.style.removeProperty('--pitch'); p.style.removeProperty('--roll') })
+    primary.style.removeProperty('--mx')
+    primary.style.removeProperty('--my')
+  }
+}
 
 export function useMotion() {
   const [reduced, setReduced] = useState(system.matches)
-  const [paused, setPaused] = useState(() => {
-    try { return localStorage.getItem('motion') === 'off' } catch { return false }
-  })
-  const animate = !paused && !reduced
+  const [mobile, setMobile] = useState(compact.matches)
+  const [choice, setChoice] = useState(storedQuality)
+  const preferred = choice ?? (mobile ? 'balanced' : 'max')
+  const quality = reduced ? 'off' : preferred
+  const animate = quality !== 'off'
 
   useLayoutEffect(() => {
-    function preference() { setReduced(system.matches) }
+    function preference() { setReduced(system.matches); setMobile(compact.matches) }
     function visibility() { root.toggleAttribute('data-hidden', document.hidden) }
     visibility()
     system.addEventListener('change', preference)
+    compact.addEventListener('change', preference)
     document.addEventListener('visibilitychange', visibility)
     return () => {
       system.removeEventListener('change', preference)
+      compact.removeEventListener('change', preference)
       document.removeEventListener('visibilitychange', visibility)
     }
   }, [])
 
   useLayoutEffect(() => {
-    root.dataset.motion = animate ? 'on' : 'off'
-    try { localStorage.setItem('motion', paused ? 'off' : 'on') } catch { /* private browsing */ }
-    if (!animate) return
-    const panes = document.querySelectorAll<HTMLElement>('.pane')
-    function follow(e: PointerEvent) {
-      if (e.pointerType !== 'mouse' || !(e.target instanceof Element)) return
-      const pane = e.target.closest<HTMLElement>('.pane')
-      const button = e.target.closest<HTMLElement>('button')
-      for (const element of [pane, button]) {
-        if (!element) continue
-        const rect = element.getBoundingClientRect()
-        element.style.setProperty('--x', (e.clientX - rect.left) + 'px')
-        element.style.setProperty('--y', (e.clientY - rect.top) + 'px')
-        if (element !== pane) continue
-        pane.style.setProperty('--pitch', (e.clientY - rect.top - rect.height / 2) / rect.height * -17 + 'deg')
-        pane.style.setProperty('--roll', (e.clientX - rect.left - rect.width / 2) / rect.width * 30 + 'deg')
-      }
-    }
-    document.addEventListener('pointermove', follow)
-    return () => {
-      document.removeEventListener('pointermove', follow)
-      panes.forEach(p => { p.style.removeProperty('--pitch'); p.style.removeProperty('--roll') })
-    }
-  }, [animate, paused])
+    root.dataset.motion = quality
+    if (quality !== 'off') return pointerEffects(quality === 'max')
+  }, [quality])
 
+  function select(value: Quality) {
+    setChoice(value)
+    try { localStorage.setItem('motion', value) } catch { /* private browsing */ }
+  }
   function revealTheme(button: HTMLButtonElement, change: () => void) {
     if (!animate || !document.startViewTransition) return change()
     const rect = button.getBoundingClientRect()
@@ -59,5 +107,5 @@ export function useMotion() {
     root.style.setProperty('--radius', radius + 'px')
     document.startViewTransition(() => flushSync(change))
   }
-  return { animate, reduced, revealTheme, toggle: () => setPaused(!paused) }
+  return { animate, quality, preferred, reduced, revealTheme, select }
 }
