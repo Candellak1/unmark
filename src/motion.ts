@@ -17,13 +17,25 @@ function storedQuality(): Quality | null {
 function pointerEffects(full: boolean) {
   const primary = document.querySelector<HTMLElement>('.run .primary')!
   const panes = document.querySelectorAll<HTMLElement>('.pane')
+  let frame = 0
+  let latest: PointerEvent | null = null
   function follow(e: PointerEvent) {
-    if (e.pointerType !== 'mouse' || !(e.target instanceof Element)) return
+    if (e.pointerType !== 'mouse') return
+    latest = e
+    if (!frame) frame = requestAnimationFrame(paint)
+  }
+  function paint() {
+    frame = 0
+    const e = latest
+    latest = null
+    if (!e || !(e.target instanceof Element) || !e.target.isConnected) return
     const pane = e.target.closest<HTMLElement>('.pane')
     const button = e.target.closest<HTMLElement>('button')
-    for (const element of [pane, button]) {
-      if (!element) continue
-      const rect = element.getBoundingClientRect()
+    // Read geometry together, before writing any CSS variables.
+    const areas = [pane, button].map(node => node?.getBoundingClientRect())
+    for (const [i, element] of [pane, button].entries()) {
+      const rect = areas[i]
+      if (!element || !rect?.width || !rect.height) continue
       const x = e.clientX - rect.left, y = e.clientY - rect.top
       element.style.setProperty('--x', x + 'px')
       element.style.setProperty('--y', y + 'px')
@@ -57,6 +69,7 @@ function pointerEffects(full: boolean) {
   document.addEventListener('pointermove', follow)
   if (full) document.addEventListener('pointerdown', ripple)
   return () => {
+    cancelAnimationFrame(frame)
     document.removeEventListener('pointermove', follow)
     document.removeEventListener('pointerdown', ripple)
     document.querySelectorAll('.ripple').forEach(el => el.remove())

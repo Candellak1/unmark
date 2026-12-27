@@ -1,11 +1,13 @@
 import { useLayoutEffect, useMemo, useReducer, useRef, useState, useEffect, type ReactNode, type MouseEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  ArrowRight, ChartNoAxesColumn, Check, CircleHelp, Columns2, Clipboard, Copy, Download, Eye, Feather, FileCheck2, FileText,
+  ArrowUp, LoaderCircle, ArrowRight, ChartNoAxesColumn, Check, CircleHelp, Columns2, Clipboard, Copy, Download, Eye, Feather, FileCheck2, FileText,
   FlaskConical, FolderOpen, Layers, LockKeyhole, Maximize2, Moon, SlidersHorizontal, Sun, Trash2,
   Sparkles, Undo2, Redo2, ShieldPlus, ShieldCheck, Keyboard, WandSparkles, Zap, Waves, CirclePause,
 } from 'lucide-react'
-import { cleanWithCounts, stats, plural, deep, gentle, type Settings } from './clean'
+import { useAnalysis, Waiting } from './useAnalysis'
+import type { Task } from './analysis'
+import { plural, deep, gentle, type Settings } from './clean'
 import { FileDesk, DragOverlay } from './FileDesk'
 import { useFiles } from './useFiles'
 import { Comparison } from './ComparisonView'
@@ -25,6 +27,7 @@ import './style.css'
 import './effects.css'
 import './glass.css'
 import './editor.css'
+import './polish.css'
 import { Particles } from './Particles'
 
 const sample = 'Добро\u200b пожаловать   в unmark!  \n\nЗдесь  есть невидимые символы,   лишние пробелы и мягкие пере\u00adносы.\n\n\n\nВ глубоком режиме\u00a0исчезнут и лишние пустые строки. Эмодзи 👩🏽‍💻 останется целым.\n\nПроверь слово «молoко» — одна буква в нём латинская.'
@@ -34,8 +37,13 @@ const titles = { smart: 'Умная очистка', keys: 'Горячие кл�
 const forms = [['символ', 'символа', 'символов'], ['слово', 'слова', 'слов'], ['строка', 'строки', 'строк']]
 
 function Counters({ text }: { text: string }) {
-  const values = useMemo(() => stats(text), [text])
-  return <div className="counts">{values.map((n, i) => <span key={i}><span key={n}>{plural(n, forms[i])}</span></span>)}</div>
+  const task = useMemo<Task<'stats'>>(() => ({ kind: 'stats', args: [text] }), [text])
+  const values = useAnalysis(task, 100)
+  if (!values) return <div className="counts" aria-busy="true">Считаю символы…</div>
+  return <div className={values[0] >= 10000 ? 'counts long' : 'counts'}>{values.map((n, i) => <span key={i} title={plural(n, forms[i])}>
+    <span key={n}>{plural(n, forms[i])}</span>
+    <small aria-hidden="true">{n.toLocaleString('ru-RU')} {['симв.', 'сл.', 'стр.'][i]}</small>
+  </span>)}</div>
 }
 
 function Tool({ label, children, action, disabled }: {
@@ -78,11 +86,13 @@ function App() {
     dispatch({ type: 'change', kind: 'options', patch })
   }
   const [notice, setNotice] = useState('')
+  const [action, setAction] = useState<'undo' | 'files' | null>(null)
   const [modal, setModal] = useState<keyof typeof titles | null>(null)
   const showFiles = () => setModal('files')
   const batch = useFiles(mode, custom, modal, showFiles, presets)
   const input = useRef<HTMLTextAreaElement>(null)
   const output = useRef<HTMLTextAreaElement>(null)
+  const original = useRef<HTMLElement>(null)
   const panel = useRef<HTMLElement>(null)
   const timer = useRef<number | undefined>(undefined)
   const options = { gentle, deep, custom }[mode]
@@ -91,8 +101,12 @@ function App() {
   const base = useMemo(() => needEdits ? compare(source, options, locks, approved) : null,
     [source, options, locks, approved, needEdits])
   const comparison = useMemo(() => base && review(source, base, locks, kept), [source, base, locks, kept])
-  const result = useMemo(() => comparison ?? (ready ? cleanWithCounts(source, options, undefined, locks, approved) : null),
-    [comparison, source, ready, options, locks, approved])
+  const task = useMemo<Task<'clean'> | null>(() => ready ? {
+    kind: 'clean', args: [source, options, locks, approved],
+  } : null, [source, ready, options, locks, approved])
+  const cleaned = useAnalysis(task, auto && !done ? 100 : 0)
+  const result = comparison ?? cleaned
+  const processing = ready && !result
   function toggleEdit(index: number) {
     if (!base) return
     const next = toggleReview(base, approved, kept, index)
@@ -172,17 +186,28 @@ function App() {
     return () => clearTimeout(id)
   }, [pulse])
   useEffect(() => { setCopied(false) }, [text])
-  function notify(message: string, copied = false) {
+  const previousBatch = useRef(batch.busy)
+  useEffect(() => {
+    const finished = previousBatch.current === 'files' && !batch.busy && !batch.pending.length
+    previousBatch.current = batch.busy
+    if (finished && !modal && batch.rows.length) {
+      const errors = batch.rows.length - batch.ready.length
+      notify('Готово ' + batch.ready.length + ' из ' + batch.rows.length + (errors ? ' · Ошибок ' + errors : ''), false, 'files')
+    }
+  }, [batch.busy, batch.pending.length, batch.ready.length, batch.rows.length, modal])
+  function notify(message: string, copied = false, button: typeof action = null) {
+    setAction(button)
     setCopied(copied)
     clearTimeout(timer.current)
     setNotice(message)
-    timer.current = window.setTimeout(() => { setNotice(''); setCopied(false) }, 2300)
+    timer.current = window.setTimeout(() => { setNotice(''); setCopied(false) }, button ? 5200 : 2300)
   }
   function edit(value: string, caret?: number, type?: string) {
     setPulse(0)
     setDust(false)
     setSelected(false)
     setNotice('')
+    setRequested(false)
     if (source === value) return
     const next = caret === undefined ? [] : reanchor(locks, source, value, caret)
     const typing = type && caret !== undefined && ['insertText','deleteContentBackward','deleteContentForward'].includes(type)
@@ -196,6 +221,7 @@ function App() {
     setNotice('')
     setDust(false)
     setSelected(false)
+    setRequested(false)
     dispatch({ type })
     if (entry.state.source !== source) {
       const previous = entry.state.source
@@ -245,11 +271,11 @@ function App() {
     setModal('filters')
   }
   useEffect(() => {
-    if (!requested) return
+    if (!requested || processing) return
     setRequested(false)
     if (!result) return
     notify(result.changes ? 'Готово · ' + plural(result.changes, ['изменение', 'изменения', 'изменений']) : 'Нет замен по выбранным правилам')
-  }, [requested, result])
+  }, [requested, result, processing])
   function run(patch: Partial<Editor> = {}) {
     if (!source) {
       input.current?.focus()
@@ -283,7 +309,7 @@ function App() {
         e.preventDefault()
         if (e.shiftKey) {
           if (text) void copy()
-          else notify('Пока нечего копировать')
+          else notify(processing ? 'Результат ещё готовится' : 'Пока нечего копировать')
         } else run()
       } else if (e.altKey && !mod && !e.shiftKey && ['Digit1','Digit2','Digit3'].includes(e.code)) {
         e.preventDefault()
@@ -329,11 +355,17 @@ function App() {
   async function copy() {
     try {
       await navigator.clipboard.writeText(text)
-      notify('Результат скопирован', true)
+      if (output.current?.value === text) notify('Результат скопирован', true)
     } catch {
       output.current?.select()
       notify('Выбери «Копировать» в меню или нажми ' + hotkey + ' + C')
     }
+  }
+  function clearSource() {
+    edit('')
+    setDust(quality === 'max')
+    if (source.length <= 4000000) notify('Исходник удалён', false, 'undo')
+    if (!window.matchMedia('(pointer: coarse)').matches) input.current?.focus()
   }
   function inspectButton(key: 'input' | 'output') {
     const original = key === 'input'
@@ -345,7 +377,7 @@ function App() {
     run(next === options ? {} : { mode: 'custom', custom: next })
   }
   function expand(key: 'input' | 'output') {
-    return <Tool label={key === 'input' ? 'Развернуть исходный текст' : 'Развернуть результат'} action={e => {
+    return <Tool label={key === 'input' ? 'Развернуть исходный текст' : 'Развернуть результат'} disabled={key === 'output' && processing} action={e => {
       rememberSelection(key)
       expandedFrom.current = e.currentTarget.closest('.pane')!.getBoundingClientRect()
       setModal(key)
@@ -384,7 +416,7 @@ function App() {
   </div>
 
   return <>
-    <Ribbon quality={quality} light={light} />
+    <Ribbon quality={quality} light={light} paused={!!modal} />
     {storm && animate && <Particles light={light} storm balanced={quality === 'balanced'}/>}
     <header className="top">
       <button className="brand" onClick={logoTap} aria-label="unmark"><img src="./mark.svg" alt="" width="36" height="34" />unmark</button>
@@ -412,7 +444,7 @@ function App() {
         </div>
         <div className="toolbar-actions">
           <button className="open-files" aria-haspopup="dialog" aria-label="Файлы" onClick={showFiles}>
-            <FolderOpen/>Файлы{!!batch.rows.length && <b>{batch.rows.length}</b>}
+            {batch.busy ? <LoaderCircle className="working"/> : <FolderOpen/>}Файлы{!!batch.rows.length && <b>{batch.rows.length}</b>}
           </button>
           <button role="switch" aria-checked={auto} className="auto" onClick={() => settings({ auto: !auto, done: !!result })}>
             <Zap/>Автоочистка<span className="switch" />
@@ -420,11 +452,11 @@ function App() {
         </div>
       </div>
       <div className="panes">
-        <section className="pane source">
+        <section className="pane source" ref={original}>
           <header><h2><FileText/>Исходный текст</h2>
             <div className="tools">
               <button className="short" onClick={paste}><Clipboard/>Вставить</button>
-              <Tool label="Удалить исходный текст" action={() => { edit(''); setDust(quality === 'max'); input.current?.focus() }} disabled={!source}><Trash2/></Tool>
+              <Tool label="Удалить исходный текст" action={clearSource} disabled={!source}><Trash2/></Tool>
             </div>
           </header>
           <div className="field">
@@ -452,10 +484,10 @@ function App() {
           </header>
           <div className="field">
             {!!pulse && animate && <div key={pulse} className="settle" aria-hidden="true"><Sheets/></div>}
-            {result ? <>{modal !== 'output' && outputField}{resultActions}</>
+            {processing ? <Waiting>Очищаю текст…</Waiting> : result ? <>{modal !== 'output' && outputField}{resultActions}</>
               : <div className="empty finish"><Sheets/><div className="prompt">Здесь появится очищенный текст</div></div>}
           </div>
-          <footer><Counters text={text}/><div className="inspect-tools">{inspectButton('output')}{expand('output')}</div></footer>
+          <footer>{processing ? <div className="counts">Обновляю результат…</div> : <Counters text={text}/>}<div className="inspect-tools">{inspectButton('output')}{expand('output')}</div></footer>
         </section>
         {!!pulse && animate && <i key={pulse} className="transfer" aria-hidden="true"/>}
         <div className="run">
@@ -464,9 +496,21 @@ function App() {
             <WandSparkles/>Очистить текст<kbd aria-hidden="true">{mac ? '⌘' : 'Ctrl'} <span>↵</span></kbd></button>
         </div>
       </div>
+      {result && <button className="return-source" onClick={() => original.current?.scrollIntoView({
+        block: 'center', behavior: animate ? 'smooth' : 'instant',
+      })}><ArrowUp/>К исходному тексту</button>}
       <div className="privacy"><LockKeyhole/>Текст обрабатывается локально в браузере</div>
     </main>
-    <div role="status" className={notice ? 'toast show' : 'toast'}>{notice}</div>
+    <div role="status" aria-atomic="true" className={notice && !modal ? 'toast show' : 'toast'}>
+      {notice && !modal && <>
+        {action === 'files' ? <FolderOpen/> : action === 'undo' ? <Trash2/> : copied ? <Check/> : null}
+        <span>{notice}</span>
+        {action === 'undo' && !source && history.past.at(-1)?.state.source &&
+          <button onClick={() => travel('undo')}>Вернуть</button>}
+        {action === 'files' && !!batch.rows.length &&
+          <button onClick={() => { setNotice(''); showFiles() }}>Открыть</button>}
+      </>}
+    </div>
     {batch.drag && !modal && <DragOverlay/>}
     {modal && <Dialog key={modal} title={titles[modal]} close={close}
       origin={animate && (modal === 'input' || modal === 'output') ? expandedFrom.current : null}>

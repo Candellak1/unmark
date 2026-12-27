@@ -3,6 +3,7 @@ import { Fragment, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Eye, ShieldCheck, Check, LockKeyhole, AlertTriangle } from 'lucide-react'
 import { plural } from './clean'
 import { inspect, rules, codeOf, type Finding, type Settings } from './unicode'
+import { excerpt } from './context'
 import './inspector.css'
 
 const tones = {
@@ -95,7 +96,7 @@ export function Inspector({ value, options, apply, close, ranges }: {
       cursor = Math.max(cursor, cluster.index + cluster.segment.length)
     } else cursor = Math.max(cursor, item.end)
     const title = [item.code, item.name, kindCount(item)].join(' · ')
-    const preceding = value.slice(from, partOfCluster ? cursor : item.start)
+    const preceding = excerpt(value, clusters, from, partOfCluster ? cursor : item.start)
     return <Fragment key={index}>
       {preceding}
       <button className={'mark ' + tone(item, draft)} title={title} aria-label={title}
@@ -123,7 +124,7 @@ export function Inspector({ value, options, apply, close, ranges }: {
     </div>
     <div className="review-grid">
       <div className="reading" ref={display} dir="auto" tabIndex={0} aria-label="Текст с подсветкой">
-        {start > 0 && '…'}{markers}{stop === items.length ? value.slice(cursor) : value.slice(cursor, Math.min(cursor + 180, items[stop].start)) + '…'}
+        {start > 0 && '…'}{markers}{stop === items.length ? excerpt(value, clusters, cursor, value.length) : value.slice(cursor, Math.min(cursor + 180, items[stop].start)) + '…'}
       </div>
       <aside className={'detail ' + category}>
         <div className="char-code"><code>{active.code}</code><span>{kindCount(active)}</span></div>

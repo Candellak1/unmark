@@ -72,10 +72,11 @@ function silk(c: CanvasRenderingContext2D, time: number, side: number, light: bo
   }
 }
 
-export const Ribbon = memo(function Ribbon({ quality, light }: { quality: Quality, light: boolean }) {
+export const Ribbon = memo(function Ribbon({ quality, light, paused }: { quality: Quality, light: boolean, paused: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const elapsed = useRef(0)
   useEffect(() => {
+    if (paused) return
     const animate = quality !== 'off'
     const canvas = ref.current!
     const ctx = canvas.getContext('2d')
@@ -85,10 +86,12 @@ export const Ribbon = memo(function Ribbon({ quality, light }: { quality: Qualit
     const pointer = { ...target }
     let frame = 0, last = 0, visible = true, small = false, reach = .32
     let hasCursor = false
+    let bounds: DOMRect | undefined
+    function invalidate() { bounds = undefined }
     const mouse = { x: 0, y: 0 }
     function paint() {
       const w = canvas.width, h = canvas.height
-      const rect = hasCursor ? canvas.getBoundingClientRect() : null
+      const rect = hasCursor ? (bounds ??= canvas.getBoundingClientRect()) : null
       surface.clearRect(0, 0, w, h)
       for (const side of [1, -1]) {
         surface.save()
@@ -104,7 +107,10 @@ export const Ribbon = memo(function Ribbon({ quality, light }: { quality: Qualit
     }
     function tick(now: number) {
       frame = requestAnimationFrame(tick)
-      if (last && now - last < (quality === 'balanced' ? 54 : small ? 40 : 30)) return
+      // A tiny tolerance avoids accidentally skipping an extra refresh on
+      // 60/120 Hz screens when timestamps differ by a fraction of a ms.
+      const interval = quality === 'balanced' ? 50 : 1000 / 30
+      if (last && now - last < interval - 1) return
       elapsed.current += last ? Math.min(now - last, 80) / 1000 : 0
       last = now
       pointer.x += (target.x - pointer.x) * .13
@@ -117,12 +123,16 @@ export const Ribbon = memo(function Ribbon({ quality, light }: { quality: Qualit
       if (animate && !document.hidden && visible) frame = requestAnimationFrame(tick)
     }
     function resize() {
-      small = canvas.clientWidth <= 760
-      const gutter = small ? 125 : Math.max(234, Math.min(281, canvas.clientWidth * .19))
-      reach = Math.max(.14, Math.min(small ? .265 : .36, .51 - gutter / canvas.clientWidth))
-      const scale = Math.min(devicePixelRatio, quality === 'balanced' ? 1.25 : small ? 1.5 : 2, 3000 / canvas.clientWidth)
-      canvas.width = Math.round(canvas.clientWidth * scale)
-      canvas.height = Math.round(canvas.clientHeight * scale)
+      invalidate()
+      const width = canvas.clientWidth, height = canvas.clientHeight
+      if (!width || !height) return
+      small = width <= 760
+      const gutter = small ? 125 : Math.max(234, Math.min(281, width * .19))
+      reach = Math.max(.14, Math.min(small ? .265 : .36, .51 - gutter / width))
+      const scale = Math.min(devicePixelRatio, quality === 'balanced' ? 1.25 : small ? 1.5 : 2, 3000 / width)
+      const w = Math.round(width * scale), h = Math.round(height * scale)
+      if (canvas.width !== w) canvas.width = w
+      if (canvas.height !== h) canvas.height = h
       paint()
     }
     function move(e: PointerEvent) {
@@ -139,6 +149,7 @@ export const Ribbon = memo(function Ribbon({ quality, light }: { quality: Qualit
     size.observe(canvas)
     view.observe(canvas)
     if (quality === 'max') {
+      window.addEventListener('scroll', invalidate, { passive: true })
       window.addEventListener('pointermove', move)
       document.addEventListener('pointerleave', leave)
     }
@@ -148,11 +159,12 @@ export const Ribbon = memo(function Ribbon({ quality, light }: { quality: Qualit
       size.disconnect()
       view.disconnect()
       cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', invalidate)
       window.removeEventListener('pointermove', move)
       document.removeEventListener('pointerleave', leave)
       document.removeEventListener('visibilitychange', sync)
     }
-  }, [quality, light])
+  }, [quality, light, paused])
   return <canvas ref={ref} className="ribbon" aria-hidden="true"/>
 })
 

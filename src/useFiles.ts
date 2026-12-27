@@ -90,18 +90,24 @@ export function useFiles(mode: Mode, custom: Settings, modal: string | null, ope
     }
   })
 
-  // One worker per job. Cancelling terminates even a synchronous XML parse.
+  // Keep the worker warm within one sequential batch. Stopping or finishing
+  // a batch always releases it, including a synchronous XML parse in progress.
+  const runner = useRef<Worker | null>(null)
+  useEffect(() => {
+    return () => { runner.current?.terminate(); runner.current = null }
+  }, [busy])
+
   useEffect(() => {
     if (!busy) return
     const row = rows.find(r => !r.output && !r.error)
     if (busy === 'files' && !row) { setBusy(null); return }
     const controller = new AbortController()
     setProgress('')
-    let worker: Worker | undefined
     let ended = false
     const finish = (output?: Output, error?: string) => {
       if (ended) return
       ended = true
+      if (error) { runner.current?.terminate(); runner.current = null }
       if (busy === 'zip') {
         if (output) downloadFile('unmark.zip', output.data, 'application/zip')
         else warn(error || 'Не удалось создать ZIP')
@@ -116,7 +122,7 @@ export function useFiles(mode: Mode, custom: Settings, modal: string | null, ope
     function process(job: Job) {
       if (ended) return
       try {
-        worker = new FileWorker()
+        const worker = runner.current ??= new FileWorker()
         worker.onmessage = event => finish(event.data.result, event.data.error)
         worker.onerror = () => finish(undefined, 'Ошибка фоновой обработки. Проверь файл и настройки браузера')
         worker.postMessage(job)
@@ -135,7 +141,12 @@ export function useFiles(mode: Mode, custom: Settings, modal: string | null, ope
       }).catch(error => finish(undefined, error instanceof Error && error.name === 'PdfProblem'
         ? error.message : 'Не удалось открыть PDF. Проверь файл и версию браузера'))
     } else if (row) process({ file: row.file, options })
-    return () => { ended = true; clearTimeout(timer); controller.abort(); worker?.terminate() }
+    return () => {
+      ended = true
+      clearTimeout(timer)
+      controller.abort()
+      if (runner.current) runner.current.onmessage = runner.current.onerror = null
+    }
   }, [busy, rows, options])
   return {
     rows, add, remove, setRange, progress, pending, ready, busy, warning, drag, change, presets,

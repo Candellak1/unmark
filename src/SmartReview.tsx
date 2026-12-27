@@ -2,7 +2,9 @@ import { useMemo, useRef, useState } from 'react'
 import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, CircleCheck, Sparkles } from 'lucide-react'
 import { codeOf, rules, type Rule, type Settings } from './unicode'
 import { plural } from './clean'
-import { corrections, profiles, recommend, suggest, titles, type Correction, type SmartRule, type Suggestion } from './smart'
+import { Waiting, useAnalysis } from './useAnalysis'
+import type { Answer, Task } from './analysis'
+import { corrections, profiles, titles, type Correction, type SmartRule, type Suggestion } from './smart'
 import type { Span } from './ranges'
 import './smart.css'
 
@@ -42,12 +44,19 @@ function Example({ text, item }: { text: string, item: Suggestion }) {
   </span>
 }
 
-export function SmartReview({ source, ranges, options, approved, restored, apply }: {
+type ReviewProps = {
   source: string, ranges: Span[], options: Settings, approved: Correction[], restored: boolean
   apply: (rules: Settings, edits: Correction[]) => void
-}) {
-  const { items, truncated } = useMemo(() => suggest(source, ranges), [source, ranges])
-  const advice = useMemo(() => recommend(source, ranges), [source, ranges])
+}
+
+export function SmartReview(props: ReviewProps) {
+  const { source, ranges } = props
+  const task = useMemo<Task<'hints'>>(() => ({ kind: 'hints', args: [source, ranges] }), [source, ranges])
+  const hints = useAnalysis(task)
+  return hints ? <Review {...props} {...hints}/> : <Waiting>Ищу подсказки…</Waiting>
+}
+
+function Review({ source, options, approved, restored, apply, items, truncated, advice }: ReviewProps & Answer<'hints'>) {
   const [profile, setProfile] = useState<Profile>('current')
   const [draft, setDraft] = useState(options)
   const [category, select] = useState<Category>('all')

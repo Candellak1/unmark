@@ -68,11 +68,21 @@ const graphemes = new Intl.Segmenter('ru', { granularity: 'grapheme' })
 const words = new Intl.Segmenter('ru', { granularity: 'word' })
 
 export function stats(value: string) {
-  let chars = 0
+  // Plain Russian / Latin prose has one UTF-16 unit per grapheme except
+  // CRLF. Combining marks, emoji and other scripts use the full segmenter.
+  let chars = value.length
+  if (/[^\u0000-\u00ff\u0400-\u0482\u048a-\u052f\u2000-\u200b\u2010-\u206f\ufeff]/.test(value)) {
+    chars = 0
+    for (const _ of graphemes.segment(value)) chars++
+  } else if (value.includes('\r')) {
+    for (let at = value.indexOf('\r\n'); at >= 0; at = value.indexOf('\r\n', at + 2)) chars--
+  }
   let count = 0
-  for (const _ of graphemes.segment(value)) chars++
   for (const word of words.segment(value)) if (word.isWordLike) count++
-  return [chars, count, value ? value.split(/\r\n?|[\n\u0085\u2028\u2029]/).length : 0]
+  let lines = value ? 1 : 0
+  const breaks = /\r\n?|[\n\u0085\u2028\u2029]/g
+  while (breaks.test(value)) lines++
+  return [chars, count, lines]
 }
 
 export function plural(n: number, forms: string[]) {

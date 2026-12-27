@@ -102,9 +102,10 @@ function paragraph(p: Element, ns: string, options: Settings) {
   }
   // Word uses elements for line breaks, tabs and paragraph boundaries.
   // Never synthesize or delete such structural elements in a text node.
-  const { edits, text } = compare(source, { ...options, lines: false, breaks: false })
-  let cursor = 0, changes = 0
-  for (const edit of edits) changes += edit.rules.length
+  if (!source) return { text: source, changes: 0 }
+  const { edits, text, changes } = compare(source, { ...options, lines: false, breaks: false })
+  if (!changes) return { text, changes }
+  let cursor = 0
   for (const span of spans) {
     while (cursor < edits.length && edits[cursor].end <= span.start) cursor++
     let pos = span.start, output = ''

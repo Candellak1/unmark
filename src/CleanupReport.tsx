@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
 import { ChartNoAxesColumn, ChevronDown, Download, Eye, LockKeyhole, ShieldCheck } from 'lucide-react'
 import { plural, type Settings } from './clean'
-import { buildReport, formatReport, metricKeys, metrics, modes, reasons, type Mode, type Run, type ReportData } from './analytics'
+import { useAnalysis, Waiting } from './useAnalysis'
+import type { Task } from './analysis'
+import { formatReport, metricKeys, metrics, modes, reasons, type Mode, type Run, type ReportData } from './analytics'
 import { downloadFile } from './download'
 import './analytics.css'
 
@@ -74,9 +76,15 @@ function Comparison({ report }: { report: ReportData }) {
 export function CleanupReport({ source, result, mode, options, inspect }: {
   source: string, result: Run, mode: Mode, options: Settings, inspect: () => void
 }) {
-  const report = useMemo(() => buildReport(source, result, options, mode), [source, result, options, mode])
+  const task = useMemo<Task<'report'>>(() => {
+    // Drop the comparison's potentially large list of edit positions.
+    const { text, changes, initial, followUps, byRule, ranges } = result
+    return { kind: 'report', args: [source, { text, changes, initial, followUps, byRule, ranges }, options, mode] }
+  }, [source, result, options, mode])
+  const report = useAnalysis(task)
+  if (!report) return <Waiting>Собираю отчёт…</Waiting>
   function save(format: 'txt' | 'json') {
-    downloadFile('unmark-report.' + format, formatReport(report, format),
+    downloadFile('unmark-report.' + format, formatReport(report!, format),
       format === 'json' ? 'application/json' : 'text/plain')
   }
   return <div className="analysis-view">

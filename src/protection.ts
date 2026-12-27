@@ -1,8 +1,9 @@
 // Offsets follow textarea.selectionStart (UTF-16). Earlier matches take priority.
 const reasons = ['', 'Код', 'Формула', 'Адрес', 'Число и единица измерения', 'Граница слов', 'Отступ', 'Таблица']
 export function protectedText(value: string) {
-  const mask = new Uint8Array(value.length)
+  let mask: Uint8Array | undefined
   function guard(start: number, end: number, kind: number) {
+    mask ??= new Uint8Array(value.length)
     for (let i = start; i < end; i++) if (!mask[i]) mask[i] = kind
   }
   function mark(pattern: RegExp, kind: number) {
@@ -10,7 +11,8 @@ export function protectedText(value: string) {
   }
 
   let fence = '', blockMath = false, offset = 0
-  for (const line of value.split(/(?<=[\n\u0085\u2028\u2029])/)) {
+  // Walk lines without allocating a separate array for the whole document.
+  for (const [line] of value.matchAll(/[^\n\u0085\u2028\u2029]*[\n\u0085\u2028\u2029]|[^\n\u0085\u2028\u2029]+$/g)) {
     const end = offset + line.length
     const delimiter = /^ {0,3}(`{3,}|~{3,})/.exec(line)?.[1]
     if (fence) {
@@ -45,8 +47,8 @@ export function protectedText(value: string) {
       pos = stop + 2
     }
   }
-  mark(/(?:https?:\/\/|ftp:\/\/|www\.|mailto:)[^\s<>"`]+/giu, 3)
-  for (const word of value.matchAll(/[^\s<>"`]+/gu)) {
+  mark(/(?:https?:\/\/|ftp:\/\/|www\.|mailto:)[^\s\u0085<>"`]+/giu, 3)
+  if (value.includes('@') || value.includes('/')) for (const word of value.matchAll(/[^\s\u0085<>"`]+/gu)) {
     const at = word[0].indexOf('@')
     if ((at > 0 && word[0].indexOf('.', at + 2) >= 0) || /^(?:[\p{L}\p{N}-]+\.)+[\p{L}]{2,}\//u.test(word[0])) {
       guard(word.index, word.index + word[0].length, 3)
@@ -61,5 +63,6 @@ export function protectedText(value: string) {
       guard(start, end, 5)
     }
   }
-  return (at: number) => reasons[mask[at]] || ''
+  const flags = mask
+  return flags ? (at: number) => reasons[flags[at]] || '' : () => ''
 }

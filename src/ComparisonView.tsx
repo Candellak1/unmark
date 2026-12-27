@@ -4,6 +4,7 @@ import { plural } from './clean'
 import { describeEdit, type ComparisonData } from './comparison'
 import { codeOf, describe, rules } from './unicode'
 import { titles, type SmartRule } from './smart'
+import { excerpt } from './context'
 import './comparison.css'
 
 const pageSize = 60
@@ -66,7 +67,7 @@ function Side({ value, edits, after, index, select }: {
       const cluster = clusters.containing(at - 1)!
       at = cluster.index + cluster.segment.length
     }
-    const prefix = value.slice(cursor, at)
+    const prefix = excerpt(value, clusters, cursor, at)
     cursor = Math.max(cursor, at, edit[right])
     return <Fragment key={n}>
       {prefix}
@@ -83,7 +84,7 @@ function Side({ value, edits, after, index, select }: {
       {value && <span>Строка {after ? edits[index].resultLine : edits[index].sourceLine}</span>}
     </h3>
     <div ref={box} className="edit-copy" tabIndex={0} dir="auto" aria-label={after ? 'Очищенный текст с метками' : 'Исходный текст с метками'}>
-      {start > 0 && '…'}{markers}{value.slice(cursor, limit)}{limit < value.length && '…'}
+      {start > 0 && '…'}{markers}{excerpt(value, clusters, cursor, limit)}{limit < value.length && '…'}
       {!value && <span className="nothing-left">После очистки поле пустое</span>}
     </div>
   </section>
