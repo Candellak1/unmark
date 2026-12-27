@@ -10,7 +10,7 @@
   z-index:2; pointer-events:none; border-radius:22px; background:none; padding:0;
 }
 .art-picker .insert { pointer-events:auto }
-.source .field textarea:focus ~ .start .insert { pointer-events:none }
+.source .field:has(textarea:focus) .start .insert { pointer-events:none }
 .art-picker:hover { transform:translateY(-3px) }
 .art-picker .document { pointer-events:none }
 .drag-cover {

@@ -14,6 +14,7 @@ export const metrics = {
 export const metricKeys = Object.keys(metrics) as (keyof typeof metrics)[]
 export const reasons = {
   protected: 'Защищённый фрагмент',
+  restored: 'Правка отменена',
   manual: 'Ручная проверка',
   disabled: 'Правило выключено',
   pending: 'Осталось после очистки',
@@ -36,10 +37,10 @@ function measurements(value: string, count: number) {
 export function buildReport(source: string, run: Run, options: Settings, mode: Mode) {
   const groups = new Map<string, Group>()
   let remaining = 0
-  for (const item of findings(run.text)) {
-    const reason: Reason = !item.rule ? 'manual' : item.locked ? 'protected'
+  for (const item of findings(run.text, run.ranges)) {
+    const reason: Reason = item.restored ? 'restored' : !item.rule ? 'manual' : item.locked ? 'protected'
       : options[item.rule] ? 'pending' : 'disabled'
-    const name = item.locked && item.rule ? item.name + ' · ' + item.locked : item.name
+    const name = item.locked && item.rule && !item.restored ? item.name + ' · ' + item.locked : item.name
     const key = [item.code, name, reason].join('|')
     const group = groups.get(key)
     if (group) group.count++

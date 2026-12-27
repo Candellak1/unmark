@@ -1,3 +1,4 @@
+import type { Span } from './ranges'
 import { Fragment, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Eye, ShieldCheck, Check, LockKeyhole, AlertTriangle } from 'lucide-react'
 import { plural } from './clean'
@@ -38,19 +39,19 @@ function Alphabets({ word }: { word: string }) {
     </div>)}</div>
 }
 
-export function Inspector({ value, options, apply, close }: {
-  value: string, options: Settings, apply?: (next: Settings) => void, close: () => void
+export function Inspector({ value, options, apply, close, ranges }: {
+  value: string, options: Settings, ranges?: Span[], apply?: (next: Settings) => void, close: () => void
 }) {
   const [draft, setDraft] = useState(options)
   const [selected, setSelected] = useState(0)
   const [preview, setPreview] = useState<number | null>(null)
   const display = useRef<HTMLDivElement>(null)
   const { items, counts, clusters } = useMemo(() => {
-    const items = inspect(value)
+    const items = inspect(value, ranges)
     const counts = new Map<string, number>()
     for (const item of items) counts.set(keyOf(item), (counts.get(keyOf(item)) ?? 0) + 1)
     return { items, counts, clusters: segmenter.segment(value) }
-  }, [value])
+  }, [value, ranges])
   const totals = useMemo(() => {
     const tally = { fix: 0, choice: 0, review: 0 }
     for (const item of items) tally[tone(item, draft)]++

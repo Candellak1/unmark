@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { Archive, Check, ChevronDown, Download, FileUp, LoaderCircle, LockKeyhole, Plus, Square, WandSparkles, X } from 'lucide-react'
 import { plural } from './clean'
-import { modes, type Mode } from './analytics'
+import { modes } from './analytics'
 import { DocumentArt } from './Artwork'
 import { downloadFile } from './download'
 import { accept, outputName } from './fileTypes'
@@ -89,9 +89,13 @@ export function FileDesk({ batch, openText }: { batch: Batch, openText: (file: F
     <div className="file-controls">
       <label>Режим
         <select aria-label="Режим очистки файлов" disabled={!!busy} value={selected}
-          onChange={e => batch.change(e.target.value as Mode)}>
+          onChange={e => batch.change(e.target.value)}>
           {Object.entries(modes).map(([id,name]) => id !== 'custom' || batch.hasCustom ?
             <option key={id} value={id}>{name}</option> : null)}
+          {batch.previousPreset && <option value="saved--1">{batch.previousPreset} · копия</option>}
+          {!!batch.presets.length && <optgroup label="Мои наборы">
+            {batch.presets.map((preset, i) => <option key={preset.name} value={'saved-' + i}>{preset.name}</option>)}
+          </optgroup>}
         </select>
       </label>
       <div className="file-actions">

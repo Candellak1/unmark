@@ -1,3 +1,4 @@
+import { moveRanges, type Span } from './ranges.ts'
 import { cleanWithCounts, plural } from './clean.ts'
 import { codeOf, type Rule, type Settings } from './unicode.ts'
 
@@ -65,24 +66,63 @@ function lineCounter(text: string) {
   }
 }
 
-export function compare(source: string, options: Settings) {
+export function compare(source: string, options: Settings, ranges: Span[] = []) {
   const passes: Edit[][] = []
   const history: Rule[] = []
-  const { text } = cleanWithCounts(source, options, (pass, item) => {
+  const run = cleanWithCounts(source, options, (pass, item) => {
     const edits = passes[pass] ??= []
     const last = edits.at(-1)
     const from = item.start + (last ? last.to - last.end : 0)
     edits.push({ start: item.start, end: item.end, from, to: from + item.replacement!.length, steps: [history.length] })
     history.push(item.rule!)
-  })
+  }, ranges)
+  const { text } = run
+  const firstPass = passes[0]?.length ?? 0
   const before = lineCounter(source), after = lineCounter(text)
   // Adjacent deletions can share an offset and be encountered out of order.
   const edits = passes.reduce(compose, []).map(({ steps, ...range }) => ({
-    ...range, sourceLine: before(range.start), resultLine: after(range.from),
+    ...range, restored: false, followUps: steps.filter(step => step >= firstPass).length,
+    sourceLine: before(range.start), resultLine: after(range.from),
     rules: steps.sort((a, b) => a - b).map(index => history[index]),
   }))
   const removed = edits.reduce((n, edit) => n + Number(edit.from === edit.to), 0)
-  return { text, edits, removed }
+  return { ...run, edits, removed }
+}
+
+export type ComparisonData = ReturnType<typeof compare>
+
+// Replay the original non-overlapping edits. Rerunning the cleaner on the
+// output would silently erase restored text or change its neighbours.
+export function review(source: string, base: ComparisonData, locks: Span[], restored: ReadonlySet<number>): ComparisonData {
+  if (!restored.size) return base
+  const byRule = { ...base.byRule }
+  let { changes, followUps, removed } = base
+  const parts: string[] = []
+  const moved = moveRanges(locks)
+  const kept: Span[] = []
+  let cursor = 0, delta = 0
+  const edits = base.edits.map((edit, index) => {
+    const { start, end } = edit
+    const skip = restored.has(index)
+    const replacement = skip ? source.slice(start, end) : base.text.slice(edit.from, edit.to)
+    parts.push(source.slice(cursor, start), replacement)
+    const from = start + delta, to = from + replacement.length
+    if (skip) {
+      kept.push({ start: from, end: to, restored: true })
+      if (edit.from === edit.to) removed--
+      changes -= edit.rules.length
+      followUps -= edit.followUps
+      for (const rule of edit.rules) byRule[rule] = byRule[rule]! - 1
+    } else moved.change(start, replacement.length - (end - start))
+    delta = to - end
+    cursor = end
+    return { ...edit, from, to, restored: skip }
+  })
+  const text = parts.join('') + source.slice(cursor)
+  const line = lineCounter(text)
+  for (const edit of edits) edit.resultLine = line(edit.from)
+  const ranges = moved.finish().concat(kept).sort((a,b) => a.start - b.start)
+  return { ...base, byRule, changes, followUps, removed, text, edits, ranges }
 }
 
 const names: Record<string, string> = {

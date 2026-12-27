@@ -1,13 +1,13 @@
 import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, ArrowRightLeft, ChevronLeft, ChevronRight, CircleCheck, Minus } from 'lucide-react'
+import { ArrowRight, ArrowRightLeft, ChevronLeft, ChevronRight, CircleCheck, Minus, Undo2, Redo2 } from 'lucide-react'
 import { plural } from './clean'
-import { compare, describeEdit } from './comparison'
-import { describe, rules, type Settings } from './unicode'
+import { describeEdit, type ComparisonData } from './comparison'
+import { describe, rules } from './unicode'
 import './comparison.css'
 
 const pageSize = 60
 const segmenter = new Intl.Segmenter('ru', { granularity: 'grapheme' })
-type Changes = ReturnType<typeof compare>['edits']
+type Changes = ComparisonData['edits']
 
 function tag(value: string) {
   const count = (n: number) => n > 1 ? ' × ' + n.toLocaleString('ru-RU') : ''
@@ -48,14 +48,14 @@ function Side({ value, edits, after, index, select }: {
     observer.observe(box.current!)
     const frame = requestAnimationFrame(reveal)
     return () => { observer.disconnect(); cancelAnimationFrame(frame) }
-  }, [index])
+  }, [index, edits])
 
   const markers = edits.slice(first, stop).map((edit, position) => {
     const n = first + position
     const deleted = edit.from === edit.to
     const gap = after && deleted
     const raw = value.slice(edit[left], edit[right])
-    const label = describeEdit(raw)
+    const label = (edit.restored ? 'Оставлено как в исходнике. ' : '') + describeEdit(raw)
     // Removing a separator can join a base and a combining mark into a
     // single grapheme. Keep that grapheme together when drawing the caret.
     let at = edit[left]
@@ -67,7 +67,7 @@ function Side({ value, edits, after, index, select }: {
     cursor = Math.max(cursor, at, edit[right])
     return <Fragment key={n}>
       {prefix}
-      <button className={'edit-mark ' + (gap ? 'gap' : after ? 'added' : deleted ? 'deleted' : 'changed')}
+      <button className={'edit-mark ' + (edit.restored ? 'kept' : gap ? 'gap' : after ? 'added' : deleted ? 'deleted' : 'changed')}
         title={label} aria-label={'Правка ' + (n + 1) + '. ' + label} aria-pressed={index === n}
         tabIndex={index === n ? 0 : -1} onClick={() => select(n)}>
         {gap ? null : tag(raw)}
@@ -86,10 +86,12 @@ function Side({ value, edits, after, index, select }: {
   </section>
 }
 
-export function Comparison({ source, options, close }: {
-  source: string, options: Settings, close: () => void
+export function Comparison({ source, data, close, toggle }: {
+  source: string, data: ComparisonData, close: () => void, toggle: (index: number) => void
 }) {
-  const { text, edits, removed } = useMemo(() => compare(source, options), [source, options])
+  const { text, edits, removed } = data
+  const kept = useMemo(() => edits.reduce((n, edit) => n + Number(edit.restored), 0), [edits])
+  const replaced = edits.length - removed - kept
   const [index, select] = useState(0)
   const total = edits.length
   useLayoutEffect(() => {
@@ -110,10 +112,10 @@ export function Comparison({ source, options, close }: {
     <button className="short" onClick={close}>Готово</button>
   </div>
 
-  function jump(deletion: boolean) {
+  function jump(deletion: boolean | null) {
     for (let step = 1; step <= total; step++) {
       const n = (index + step) % total
-      if ((edits[n].from === edits[n].to) === deletion) return select(n)
+      if ((edits[n].restored ? null : edits[n].from === edits[n].to) === deletion) return select(n)
     }
   }
   const current = edits[index]
@@ -126,9 +128,10 @@ export function Comparison({ source, options, close }: {
         <button className="deleted" disabled={!removed} onClick={() => jump(true)} title="К следующему удалению">
           <Minus/>Удалено <b>{removed}</b>
         </button>
-        <button className="changed" disabled={total === removed} onClick={() => jump(false)} title="К следующей замене">
-          <ArrowRightLeft/>Заменено <b>{total - removed}</b>
+        <button className="changed" disabled={!replaced} onClick={() => jump(false)} title="К следующей замене">
+          <ArrowRightLeft/>Заменено <b>{replaced}</b>
         </button>
+        {!!kept && <button className="kept" onClick={() => jump(null)}><Undo2/>Отменено <b>{kept}</b></button>}
       </div>
       <div className="edit-nav">
         <button className="short" disabled={!index} aria-label="Предыдущая правка" title="Назад (←)" onClick={() => select(index - 1)}><ChevronLeft/>Назад</button>
@@ -140,11 +143,15 @@ export function Comparison({ source, options, close }: {
       <Side value={source} edits={edits} after={false} index={index} select={select}/>
       <Side value={text} edits={edits} after index={index} select={select}/>
     </div>
-    <div className="edit-info" aria-live="polite" aria-atomic="true">
-      <div className={after ? 'changed' : 'deleted'}>
-        <strong>{describeEdit(before)}</strong><ArrowRight/><strong>{describeEdit(after)}</strong>
+    <div className="edit-decision">
+      <div className="edit-info" aria-live="polite" aria-atomic="true">
+        <div className={current.restored ? 'kept' : after ? 'changed' : 'deleted'}>
+          <strong>{describeEdit(before)}</strong><ArrowRight/><strong>{current.restored ? 'Как в исходнике' : describeEdit(after)}</strong>
+        </div>
+        <p>{current.rules.length > 1 && plural(current.rules.length, ['действие','действия','действий']) + ' · '}{reasons}</p>
       </div>
-      <p>{current.rules.length > 1 && plural(current.rules.length, ['действие','действия','действий']) + ' · '}{reasons}</p>
+      <button className="short" onClick={() => toggle(index)}>{current.restored ?
+        <><Redo2/>Применить снова</> : <><Undo2/>Отменить правку</>}</button>
     </div>
   </div>
 }

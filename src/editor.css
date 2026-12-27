@@ -1,0 +1,105 @@
+.writing-area { position:relative; flex:1; min-height:0; display:flex; flex-direction:column }
+.writing-area textarea { position:relative; z-index:1; background:transparent }
+.lock-layer {
+  position:absolute; inset:0; overflow:hidden; pointer-events:none; color:transparent;
+  font:320 16px/1.7 Geologica,sans-serif; padding:21px var(--pad);
+  unicode-bidi:plaintext; white-space:pre-wrap; overflow-wrap:break-word;
+}
+.expanded .lock-layer { padding:16px 0; border-top:1px solid transparent }
+.lock-layer mark {
+  color:transparent; background:color-mix(in srgb,var(--accent) 16%,transparent);
+  box-shadow:inset 0 -2px color-mix(in srgb,var(--accent) 63%,transparent); border-radius:3px;
+  box-decoration-break:clone; -webkit-box-decoration-break:clone;
+}
+.source-actions,.source-actions > div,.preset-line,.edit-decision,.lock-list li,.keys div { display:flex; align-items:center }
+.source-actions { padding:3px var(--pad) 9px; gap:9px; color:var(--soft); min-height:43px; z-index:2 }
+.expanded .source-actions { padding-inline:0 }
+.source-actions > div { margin-left:auto; margin-right:-7px; gap:5px }
+.source-actions .icon { width:32px; height:31px; color:var(--soft) }
+.source-actions .icon:disabled { opacity:.42 }
+.source-actions .icon:enabled:hover,.protect-text:hover { color:var(--accent); background:var(--tint) }
+.source-actions svg { width:16px; height:16px; stroke-width:2 }
+.protect-text { font-size:13px; font-weight:410; min-height:31px; padding-inline:8px; margin-left:-8px; gap:6px; border-radius:9px }
+.protect-text.selecting,.lock-total { color:var(--accent); background:var(--tint) }
+.lock-total { font-size:13px; height:28px; padding:0 8px; gap:5px }
+.lock-list p,.saved-rules p { font-size:13px; color:var(--soft); font-weight:320 }
+.lock-list ul { list-style:none; margin:14px 0; padding:0; max-height:50dvh; overflow:auto }
+.lock-list li { border-top:1px solid var(--stroke); padding-block:8px; gap:12px }
+.lock-list li button:first-child { flex:1; justify-content:start; text-align:left; min-width:0; min-height:36px }
+.lock-list li button:first-child svg { color:var(--accent) }
+.lock-list li bdi { text-overflow:ellipsis; overflow:hidden }
+.lock-list .icon { flex:none }
+.keys { margin-bottom:0 }
+.keys div { justify-content:space-between; border-top:1px solid var(--stroke); padding:11px 0; gap:10px }
+.keys dt { font-size:14px; font-weight:350 }
+.keys dd { margin:0; flex:none }
+.keys kbd { display:inline-block; padding:4px 8px; font-size:12px; background:var(--tint); color:var(--accent); margin:0 }
+.saved-rules {
+  padding:13px 15px; border:1px solid var(--line); border-radius:15px;
+  background:linear-gradient(125deg,var(--mist),transparent 80%),var(--well); margin-bottom:9px;
+}
+.preset-line { gap:6px; min-height:36px }
+.preset-line > svg { color:var(--accent); margin-right:4px }
+.preset-line strong { flex:1; font-weight:460; overflow-wrap:anywhere; font-size:15px }
+.preset-line select,.preset-line input {
+  flex:1; min-width:0; font:inherit; font-size:14px; height:36px; border-radius:9px;
+  padding-inline:9px; background:var(--surface); color:var(--text); border:1px solid var(--line);
+}
+.preset-line select { cursor:pointer }
+.preset-line .short { color:var(--accent); background:var(--tint); border-color:transparent; font-weight:430 }
+.preset-line .icon { flex:none; width:30px }
+.preset-line .icon:hover { color:var(--accent) }
+.preset-line .icon svg { width:16px }
+.saved-rules p { margin-top:7px; color:var(--sub); line-height:1.42 }
+dialog:has(.saved-rules) { max-height:94dvh; background:linear-gradient(145deg,var(--mist),transparent 40%),var(--surface) }
+dialog:has(.saved-rules) article { display:flex; flex-direction:column; max-height:93dvh }
+dialog .saved-rules ~ .rule-list { max-height:55dvh; min-height:74px }
+dialog:has(.saved-rules) .primary { flex:none }
+.edit-decision { margin:18px 2px 0; gap:15px; justify-content:space-between }
+.edit-decision .edit-info { margin:0 }
+.edit-decision button { flex:none; min-height:38px; font-weight:430 }
+.edit-decision button:hover { color:var(--accent); background:var(--tint) }
+.comparison .kept { --tone:var(--soft) }
+.comparison .edit-mark.kept { border-style:dashed; color:var(--soft); background:var(--btn) }
+.edit-legend { flex-wrap:wrap }
+@media (max-width:760px) {
+  .field .lock-layer { padding-top:16px }
+  .edit-decision { flex-direction:column; align-items:stretch; gap:10px; margin-top:10px }
+  .comparison .edit-copy { height:clamp(90px,calc(44dvh - 189px),245px) }
+  .comparison .edit-legend { gap:1px }
+  .comparison .edit-legend button { font-size:12px; gap:3px; padding-inline:4px }
+  .comparison .edit-legend button:first-child { margin-left:-4px }
+  .comparison .edit-legend button:last-child { margin-right:-4px }
+}
+@media (max-width:500px) {
+  .preset-line:has(select) > svg,.preset-line:has(select) .short span { display:none }
+  .preset-line .short { padding:0 8px; font-size:12px }
+  .preset-line { gap:3px }
+  .preset-line input,.preset-line select { font-size:13px; padding-inline:5px }
+  .saved-rules { padding:10px }
+  .saved-rules p { font-size:12px }
+  .keys dt { font-size:13px }
+  .keys kbd { font-size:11px; padding-inline:5px }
+  .source-actions { gap:5px }
+  .source-actions > div { gap:0 }
+}
+@media (max-width:395px) {
+  .comparison .edit-legend:has(.kept) svg { display:none }
+  .comparison .edit-legend button { font-size:11px }
+  .top nav { gap:5px }
+  .preset-line > svg { display:none }
+  .saved-rules ~ .presets { gap:3px 10px }
+  .saved-rules ~ .presets button { font-size:11px }
+}
+.source .field { overflow:clip }
+.source-actions [data-tip]::after { top:auto; bottom:calc(100% + 6px) }
+.preset-line .short { flex:none }
+.preset-line .short svg { display:inline-block }
+.preset-dirty { display:flex; flex-wrap:wrap; justify-content:space-between; margin-top:7px; gap:4px }
+.preset-dirty button { font-size:13px; min-height:30px; color:var(--soft) }
+.preset-dirty button:last-child { color:var(--accent) }
+.file-controls select { max-width:min(52vw,250px) }
+@media (max-width:395px) {
+  .preset-dirty button { font-size:12px }
+  .preset-line:has(select) .short { width:32px }
+}

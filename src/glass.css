@@ -108,8 +108,8 @@ h1 { font-weight: 580; letter-spacing: -.052em }
   font-size: 13px; font-weight: 390; margin-top: 2px; padding: 0 9px;
 }
 .finish::after { display: block; content: ''; height: 32px; flex: none }
-.source .field textarea:focus ~ .start .sculpture,
-.source .field textarea:focus ~ .start .prompt { visibility: hidden }
+.source .field:has(textarea:focus) .start .sculpture,
+.source .field:has(textarea:focus) .start .prompt { visibility: hidden }
 
 .pasted { animation: pasted .36s ease-out }
 @keyframes pasted { from { opacity: .45; transform: translateY(3px) } }

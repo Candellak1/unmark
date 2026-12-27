@@ -2,20 +2,22 @@ import { useEffect, useRef, useState } from 'react'
 import FileWorker from './files.worker?worker&inline'
 import { fileProblem, limits, type Job, type Output } from './fileTypes'
 import { deep, gentle, type Settings } from './clean'
+import type { Preset } from './editor'
 import type { Mode } from './analytics'
 import { downloadFile } from './download'
 
 export interface Row { id: number, file: File, output?: Output, error?: string }
 
-export function useFiles(mode: Mode, custom: Settings, modal: string | null, open: () => void) {
+export function useFiles(mode: Mode, custom: Settings, modal: string | null, open: () => void, presets: Preset[]) {
   const [rows, setRows] = useState<Row[]>([])
   const [busy, setBusy] = useState<'files' | 'zip' | null>(null)
   const [warning, warn] = useState('')
   const [drag, setDrag] = useState(false)
   const [choice, setChoice] = useState<Mode | null>(null)
   const [saved, remember] = useState<Settings | null>(null)
+  const [picked, pick] = useState<Preset | null>(null)
   const selected = choice ?? mode
-  const options = { gentle, deep, custom: saved ?? custom }[selected]
+  const options = picked?.settings ?? { gentle, deep, custom: saved ?? custom }[selected]
   const nextId = useRef(0)
   const pending = rows.filter(r => !r.output && !r.error)
   const ready = rows.filter(r => !!r.output)
@@ -41,8 +43,10 @@ export function useFiles(mode: Mode, custom: Settings, modal: string | null, ope
     }
     setRows(items)
   }
-  function change(next: Mode) {
-    setChoice(next)
+  function change(next: string) {
+    const preset = presets.find((_, i) => next === 'saved-' + i)
+    pick(preset ?? null)
+    setChoice(preset ? 'custom' : next as Mode)
     if (next === 'custom') remember(custom)
     setRows(rows.map(({ file, id }) => ({ file, id })))
     warn('')
@@ -51,7 +55,7 @@ export function useFiles(mode: Mode, custom: Settings, modal: string | null, ope
     const rest = rows.filter(row => id !== undefined && row.id !== id)
     setRows(rest)
     warn('')
-    if (!rest.length) { setChoice(null); remember(null) }
+    if (!rest.length) { setChoice(null); remember(null); pick(null) }
   }
   useEffect(() => {
     function drop(e: DragEvent) {
@@ -113,7 +117,10 @@ export function useFiles(mode: Mode, custom: Settings, modal: string | null, ope
     return () => { ended = true; clearTimeout(timer); worker?.terminate() }
   }, [busy, rows, options])
   return {
-    rows, add, remove, pending, ready, busy, warning, drag, change, selected,
+    rows, add, remove, pending, ready, busy, warning, drag, change, presets,
+    // Snapshot the settings, even when a preset is renamed or deleted during a batch.
+    selected: picked ? 'saved-' + presets.indexOf(picked) : selected,
+    previousPreset: picked && !presets.includes(picked) ? picked.name : null,
     hasCustom: !!saved || mode === 'custom',
     start: (kind: typeof busy) => { warn(''); setBusy(kind) },
   }

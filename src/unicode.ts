@@ -1,3 +1,4 @@
+import type { Span } from './ranges.ts'
 import { protectedText } from './protection.ts'
 
 export const rules = {
@@ -32,6 +33,7 @@ export interface Finding extends Description {
   start: number
   end: number
   locked: string
+  restored?: boolean
 }
 export function codeOf(point: number) {
   return 'U+' + point.toString(16).toUpperCase().padStart(4, '0')
@@ -114,8 +116,9 @@ function unmatchedBidi(text: string) {
 
 // Match whole letter runs for mixed-script review, but never rewrite lookalikes.
 const tokens = /[\p{Script=Latin}\p{Script=Cyrillic}]+|(?:\r?\n){3,}|(?<![ \t])[ \t]+(?=$|[\r\n\u0085\u2028\u2029])| +|\t|[\p{Cf}\p{Cs}\p{Zs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD]/gu
-export function* findings(text: string): Generator<Finding> {
+export function* findings(text: string, ranges: Span[] = []): Generator<Finding> {
   const protectedAt = protectedText(text)
+  let rangeIndex = 0
   const unbalanced = unmatchedBidi(text)
   for (const match of text.matchAll(tokens)) {
     const raw = match[0], start = match.index, end = start + raw.length
@@ -141,11 +144,15 @@ export function* findings(text: string): Generator<Finding> {
     } else if (unbalanced.has(start)) {
       info = { tag: direction[point], name: 'Непарный знак направления', detail: 'В абзаце нет парного знака. Это может изменить порядок чтения. Сверь фрагмент с оригиналом.' }
     } else info = describe(point)
-    const locked = protectedAt(start) || (!info.rule ? 'Только проверка' : '')
-    yield { ...info, start, end, code: code || codeOf(point), locked }
+    while (ranges[rangeIndex]?.end <= start) rangeIndex++
+    const range = ranges[rangeIndex]
+    const manual = range?.start < end
+    const locked = manual ? (range.restored ? 'Правка отменена' : 'Защищено вручную') :
+      protectedAt(start) || (!info.rule ? 'Только проверка' : '')
+    yield { ...info, start, end, code: code || codeOf(point), locked, ...(manual && range.restored ? { restored: true } : {}) }
   }
 }
 
-export function inspect(value: string) {
-  return Array.from(findings(value))
+export function inspect(value: string, ranges?: Span[]) {
+  return Array.from(findings(value, ranges))
 }
