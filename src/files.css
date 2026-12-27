@@ -124,3 +124,57 @@ dialog:has(.file-desk) h2 { font-size:clamp(20px,2vw,26px); font-weight:550; let
   .file-actions { width:auto }
   .file-actions button.primary,.file-actions button.short { padding-inline:10px; font-size:12px; height:36px }
 }
+
+.file-kind.pdf { color:#ff9e92 }
+[data-theme=light] .file-kind.pdf { color:#ad3d32 }
+.pdf-range,.pdf-range label,.pdf-tools,.pdf-switch,.pdf-nav,.pdf-open { display:flex; align-items:center; gap:9px }
+.pdf-range { flex-wrap:wrap; margin:9px 0 0 50px; font-size:12px; color:var(--sub); gap:6px 12px }
+.pdf-range label { color:var(--soft) }
+.pdf-range input,.pdf-nav select {
+  font:inherit; font-variant-numeric:tabular-nums; color:var(--text); border-radius:8px;
+  background:var(--surface); border:1px solid var(--line); padding:6px 9px; height:33px;
+}
+.pdf-range input { width:125px; font-size:14px }
+.pdf-range input::placeholder { color:var(--sub) }
+.pdf-range button { font-size:12px; color:var(--accent); min-height:30px }
+.pdf-preview { margin-top:14px; background:var(--surface); border:1px solid var(--line); border-radius:14px; overflow:hidden }
+.pdf-tools,.pdf-open { padding:10px 13px; flex-wrap:wrap }
+.pdf-tools { justify-content:space-between; background:linear-gradient(115deg,var(--mist),transparent) }
+.pdf-switch { border:1px solid var(--stroke); background:var(--well); border-radius:11px; padding:3px; gap:3px }
+.pdf-switch button { height:30px; border-radius:8px; padding:0 12px; font-size:13px; color:var(--soft) }
+.pdf-switch [aria-pressed=true] { color:var(--accent); background:var(--tint) }
+.pdf-nav { gap:3px; font-size:13px }
+.pdf-nav select { cursor:pointer; max-width:155px }
+.pdf-nav button:enabled:hover,.pdf-range button:enabled:hover { background:var(--tint); color:var(--accent) }
+.pdf-nav button:disabled { opacity:.32 }
+.pdf-preview pre {
+  padding:15px 17px; margin:0; max-height:clamp(115px,23dvh,255px); overflow:auto;
+  border-block:1px solid var(--stroke); white-space:pre-wrap; overflow-wrap:anywhere; font:320 15px/1.65 Geologica,sans-serif;
+  scrollbar-color:var(--line) transparent; scrollbar-width:thin;
+}
+.pdf-preview pre:focus-visible { outline-offset:-3px }
+.pdf-open { font-size:12px; color:var(--sub); gap:6px 12px }
+.pdf-open .short { color:var(--accent); background:var(--tint); border-color:transparent }
+@media (max-width:565px) {
+  .pdf-range { margin:10px 0 0; gap:4px 10px }
+  .pdf-range input { font-size:16px; height:35px; width:112px }
+  .pdf-range span { order:3 }
+  .pdf-tools,.pdf-open { flex-direction:column; padding:9px; gap:6px; text-align:center }
+  .pdf-switch,.pdf-open .short { width:100% }
+  .pdf-switch button { flex:1; font-size:12px; padding:0 5px }
+  .pdf-preview pre { padding:12px; font-size:14px }
+  .pdf-nav { width:100%; justify-content:space-between }
+  .pdf-nav select { max-width:calc(100% - 78px) }
+  .pdf-open span { font-size:11px }
+}
+
+.file-actions:has(.zip-one) { gap:8px }
+.file-actions .zip-one.short { width:auto; padding-inline:12px; font-size:13px }
+.file-actions .zip-one svg { display:block }
+@media (max-width:390px) {
+  .file-actions .zip-one.short { width:43px; flex:none; padding:0; font-size:0; gap:0 }
+  .file-actions .zip-one + .primary { padding-inline:10px }
+}
+@media (max-height:490px) {
+  .file-actions .zip-one.short { display:none }
+}

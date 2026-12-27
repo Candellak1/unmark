@@ -52,6 +52,7 @@ function markdown(value: string, options: Settings) {
 export function processFile(name: string, bytes: Uint8Array, options: Settings): Output {
   const problem = fileProblem({ name, size: bytes.length })
   if (problem) throw new Error(problem)
+  if (/\.pdf$/i.test(name)) throw new Error('Для PDF сначала извлеки текст страниц')
   if (/\.docx$/i.test(name)) return cleanWord(bytes, options)
   let source: string
   try {

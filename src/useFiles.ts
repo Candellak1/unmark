@@ -6,11 +6,12 @@ import type { Preset } from './editor'
 import type { Mode } from './analytics'
 import { downloadFile } from './download'
 
-export interface Row { id: number, file: File, output?: Output, error?: string }
+export interface Row { id: number, file: File, range?: string, output?: Output, error?: string }
 
 export function useFiles(mode: Mode, custom: Settings, modal: string | null, open: () => void, presets: Preset[]) {
   const [rows, setRows] = useState<Row[]>([])
   const [busy, setBusy] = useState<'files' | 'zip' | null>(null)
+  const [progress, setProgress] = useState('')
   const [warning, warn] = useState('')
   const [drag, setDrag] = useState(false)
   const [choice, setChoice] = useState<Mode | null>(null)
@@ -48,7 +49,12 @@ export function useFiles(mode: Mode, custom: Settings, modal: string | null, ope
     pick(preset ?? null)
     setChoice(preset ? 'custom' : next as Mode)
     if (next === 'custom') remember(custom)
-    setRows(rows.map(({ file, id }) => ({ file, id })))
+    setRows(rows.map(({ file, id, range }) => ({ file, id, range })))
+    warn('')
+  }
+  function setRange(id: number, range: string) {
+    if (busy) return
+    setRows(items => items.map(row => row.id === id ? { id, file: row.file, range } : row))
     warn('')
   }
   function remove(id?: number) {
@@ -89,9 +95,8 @@ export function useFiles(mode: Mode, custom: Settings, modal: string | null, ope
     if (!busy) return
     const row = rows.find(r => !r.output && !r.error)
     if (busy === 'files' && !row) { setBusy(null); return }
-    const job: Job = busy === 'zip'
-      ? { archive: rows.flatMap(r => r.output ? [{ name: r.file.name, data: r.output.data }] : []) }
-      : { file: row!.file, options }
+    const controller = new AbortController()
+    setProgress('')
     let worker: Worker | undefined
     let ended = false
     const finish = (output?: Output, error?: string) => {
@@ -108,16 +113,32 @@ export function useFiles(mode: Mode, custom: Settings, modal: string | null, ope
       }
     }
     const timer = window.setTimeout(() => finish(undefined, 'Обработка заняла больше 30 секунд'), 30000)
-    try {
-      worker = new FileWorker()
-      worker.onmessage = event => finish(event.data.result, event.data.error)
-      worker.onerror = () => finish(undefined, 'Ошибка фоновой обработки. Проверь файл и настройки браузера')
-      worker.postMessage(job)
-    } catch { finish(undefined, 'Браузер заблокировал фоновую обработку') }
-    return () => { ended = true; clearTimeout(timer); worker?.terminate() }
+    function process(job: Job) {
+      if (ended) return
+      try {
+        worker = new FileWorker()
+        worker.onmessage = event => finish(event.data.result, event.data.error)
+        worker.onerror = () => finish(undefined, 'Ошибка фоновой обработки. Проверь файл и настройки браузера')
+        worker.postMessage(job)
+      } catch { finish(undefined, 'Браузер заблокировал фоновую обработку') }
+    }
+    if (busy === 'zip') {
+      process({ archive: rows.flatMap(r => r.output ? [{ name: r.file.name, data: r.output.data }] : []) })
+    } else if (row && /\.pdf$/i.test(row.file.name)) {
+      import('./pdfReader').then(({ extractPdf }) =>
+        extractPdf(row.file, row.range ?? '', controller.signal, (n, total) => {
+          if (!ended) setProgress('Читаю страницу ' + n + ' из ' + total)
+        })
+      ).then(pdf => {
+        if (!ended) setProgress('Очищаю текст…')
+        process({ pdf, options })
+      }).catch(error => finish(undefined, error instanceof Error && error.name === 'PdfProblem'
+        ? error.message : 'Не удалось открыть PDF. Проверь файл и версию браузера'))
+    } else if (row) process({ file: row.file, options })
+    return () => { ended = true; clearTimeout(timer); controller.abort(); worker?.terminate() }
   }, [busy, rows, options])
   return {
-    rows, add, remove, pending, ready, busy, warning, drag, change, presets,
+    rows, add, remove, setRange, progress, pending, ready, busy, warning, drag, change, presets,
     // Snapshot the settings, even when a preset is renamed or deleted during a batch.
     selected: picked ? 'saved-' + presets.indexOf(picked) : selected,
     previousPreset: picked && !presets.includes(picked) ? picked.name : null,

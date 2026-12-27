@@ -432,7 +432,7 @@ function App() {
             {modal !== 'input' && <>{inputField}{historyTools}</>}
             {dust && quality === 'max' && <Particles light={light} balanced={false}/>}
             {!source && <div className="empty start">
-              <button className="art-picker" aria-label="Загрузить файлы" title="Открыть TXT, Markdown или DOCX" onClick={showFiles}><DocumentArt/></button>
+              <button className="art-picker" aria-label="Загрузить файлы" title="Открыть TXT, Markdown, DOCX или PDF" onClick={showFiles}><DocumentArt/></button>
               <div className="prompt">Введи или вставь текст <kbd>{hotkey} V</kbd></div>
               <button className="example" onClick={() => { edit(sample); pasted(); input.current?.focus() }}><FlaskConical/>Загрузить пример</button>
             </div>}
