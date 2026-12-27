@@ -125,7 +125,7 @@ export function useFiles(mode: Mode, custom: Settings, modal: string | null, ope
         const worker = runner.current ??= new FileWorker()
         worker.onmessage = event => finish(event.data.result, event.data.error)
         worker.onerror = () => finish(undefined, 'Ошибка фоновой обработки. Проверь файл и настройки браузера')
-        worker.postMessage(job)
+        worker.postMessage(job, 'bytes' in job ? [job.bytes] : [])
       } catch { finish(undefined, 'Браузер заблокировал фоновую обработку') }
     }
     if (busy === 'zip') {
@@ -140,7 +140,14 @@ export function useFiles(mode: Mode, custom: Settings, modal: string | null, ope
         process({ pdf, options })
       }).catch(error => finish(undefined, error instanceof Error && error.name === 'PdfProblem'
         ? error.message : 'Не удалось открыть PDF. Проверь файл и версию браузера'))
-    } else if (row) process({ file: row.file, options })
+    } else if (row) {
+      // WebKit can fail to read a File in a blob worker on file:// pages.
+      // Read asynchronously here, then transfer ownership to the worker.
+      row.file.arrayBuffer().then(
+        bytes => process({ name: row.file.name, bytes, options }),
+        () => finish(undefined, 'Не удалось прочитать файл. Добавь его заново'),
+      )
+    }
     return () => {
       ended = true
       clearTimeout(timer)

@@ -1,3 +1,4 @@
+import { version } from '../package.json'
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import { CirclePause, Waves, Sparkles, X } from 'lucide-react'
 import type { Quality } from './motion'
@@ -46,6 +47,12 @@ export function Dialog({ title, children, close, origin }: {
 
 export function Guide() {
   return <div className="guide">
+    <div className="guide-version">
+      <span>unmark {version}</span>
+      {import.meta.env.MODE === 'production' &&
+        <a href="./unmark.html" download="unmark.html">Скачать офлайн-версию</a>}
+      {import.meta.env.MODE === 'offline' && <span>Офлайн-версия</span>}
+    </div>
     <p>Вставь текст в поле «Исходный текст» или загрузи пример. Выбери режим и нажми «Очистить текст». Исходник останется на месте.</p>
     <h3>Умная очистка</h3>
     <p>Открой «Подсказки» под исходным текстом. Выбери «По тексту» для подбора правил или укажи источник. Профиль PDF рассчитан на вставленный текст. Нажми «Обычная очистка», чтобы проверить найденные символы и настройки.</p>

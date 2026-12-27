@@ -172,6 +172,18 @@ dialog::backdrop { background: #070d0c87; backdrop-filter: blur(7px) }
 article { padding: 22px }
 article header { margin-bottom: 15px }
 article h2 { font-size: 22px }
+.guide-version {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--stroke);
+  font-size: 13px;
+  color: var(--sub);
+}
+.guide-version a { padding: 6px 0; color: var(--accent); text-underline-offset: 3px }
 .guide p { color: var(--soft); font-weight: 320; font-size: 15px }
 .guide h3 { font-size: 16px; font-weight: 520; margin: 16px 0 4px }
 .presets { gap: 16px; margin-bottom: 12px }

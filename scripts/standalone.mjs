@@ -4,6 +4,7 @@ import { build } from 'vite'
 // The website loads PDF.js on demand. Bundle the same modules into one
 // in-memory entry for the offline HTML without changing the web build.
 const offline = await build({
+  mode: 'offline',
   logLevel: 'error',
   build: { write: false, rolldownOptions: { output: { codeSplitting: false } } },
 })

@@ -7,7 +7,10 @@ export type PdfPage = { number: number, text: string }
 export type PdfSource = { total: number, pages: PdfPage[] }
 export type PdfResult = { total: number, pages: (PdfPage & { cleaned: string })[] }
 export type Output = { data: Uint8Array, changes: number, preview: string, skipped?: number, pdf?: PdfResult }
-export type Job = { file: File, options: Settings } | { pdf: PdfSource, options: Settings } | { archive: { name: string, data: Uint8Array }[] }
+export type Job =
+  | { name: string, bytes: ArrayBuffer, options: Settings }
+  | { pdf: PdfSource, options: Settings }
+  | { archive: { name: string, data: Uint8Array }[] }
 
 export function fileProblem(file: Pick<File, 'name' | 'size'>) {
   if (!/\.(txt|md|markdown|docx|pdf)$/i.test(file.name)) return 'Нужен TXT, Markdown, DOCX или PDF'
