@@ -1,6 +1,7 @@
 import { gentle, rules, type Settings } from './clean.ts'
 import type { Mode } from './analytics.ts'
 import type { Span } from './ranges.ts'
+import type { Correction } from './smart.ts'
 
 export interface Preset { name: string, settings: Settings }
 export interface Preferences {
@@ -51,6 +52,7 @@ export interface Editor extends Omit<Preferences, 'presets'> {
   done: boolean
   locks: Span[]
   kept: ReadonlySet<number>
+  approved: Correction[]
 }
 type Kind = 'edit' | 'review' | 'options' | 'protect' | 'run'
 interface Entry { state: Editor, kind: Kind }
@@ -61,7 +63,7 @@ interface History {
   typing?: { at: number, caret: number, type: string }
 }
 export function initialHistory({ mode, custom, auto }: Preferences): History {
-  return { past: [], future: [], current: { mode, custom, auto, source: '', done: false, locks: [], kept: new Set() } }
+  return { past: [], future: [], current: { mode, custom, auto, source: '', done: false, locks: [], approved: [], kept: new Set() } }
 }
 
 function push(stack: Entry[], entry: Entry) {
@@ -97,8 +99,10 @@ export function historyReducer(history: History, action: Action): History {
   const next = { ...current, ...patch }
   if (sameRules(current.custom, next.custom)) next.custom = current.custom
   if ((Object.keys(patch) as (keyof Editor)[]).every(k => next[k] === current[k])) return history
-  if (next.source !== current.source || next.mode !== current.mode ||
-      next.custom !== current.custom || next.locks !== current.locks) next.kept = new Set()
+  const invalidated = next.source !== current.source || next.mode !== current.mode ||
+      next.custom !== current.custom || next.locks !== current.locks
+  if (invalidated && !patch.approved) next.approved = []
+  if (invalidated || next.approved !== current.approved) next.kept = new Set()
   const previous = history.typing
   const group = previous && typing && typing.type === previous.type && typing.at - previous.at < 750 &&
     (typing.type === 'deleteContentForward' ? typing.caret === previous.caret :

@@ -2,7 +2,8 @@ import { Fragment, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowRight, ArrowRightLeft, ChevronLeft, ChevronRight, CircleCheck, Minus, Undo2, Redo2 } from 'lucide-react'
 import { plural } from './clean'
 import { describeEdit, type ComparisonData } from './comparison'
-import { describe, rules } from './unicode'
+import { codeOf, describe, rules } from './unicode'
+import { titles, type SmartRule } from './smart'
 import './comparison.css'
 
 const pageSize = 60
@@ -14,6 +15,8 @@ function tag(value: string) {
   if (/^ +$/.test(value)) return '␣' + count(value.length)
   if (/^\t+$/.test(value)) return 'TAB' + count(value.length)
   if (/^(?:\r?\n)+$/.test(value)) return '↵' + count(value.split('\n').length - 1)
+  if (/^[\u0300\u0301]+$/.test(value)) return '◌' + value[0] + count(value.length)
+  if (/[\p{L}\p{P}\p{M}\u2800]/u.test(value)) return (value.length > 80 ? value.slice(0,36) + '…' + value.slice(-36) : value).replace(/\r?\n/g, '↵').replace(/ /g, '␣').replace(/\u2800/g, 'BRL')
   if (value.length === 1) return describe(value.charCodeAt(0)).tag
   return '× ' + value.length.toLocaleString('ru-RU')
 }
@@ -121,7 +124,9 @@ export function Comparison({ source, data, close, toggle }: {
   const current = edits[index]
   const before = source.slice(current.start, current.end)
   const after = text.slice(current.from, current.to)
-  const reasons = [...new Set(current.rules)].map(rule => rules[rule][0]).join(' → ')
+  const reasons = [...new Set(current.rules)].map(rule => rule in titles ? titles[rule as SmartRule] : rules[rule as keyof typeof rules][0]).join(' → ')
+  const letter = current.rules.includes('letters') && !current.restored ? [...before].findIndex((ch,i) => ch !== after[i]) : -1
+  const codes = letter < 0 ? '' : ' · ' + codeOf(before.charCodeAt(letter)) + ' → ' + codeOf(after.charCodeAt(letter))
   return <div className="comparison">
     <div className="edit-top">
       <div className="edit-legend">
@@ -148,7 +153,7 @@ export function Comparison({ source, data, close, toggle }: {
         <div className={current.restored ? 'kept' : after ? 'changed' : 'deleted'}>
           <strong>{describeEdit(before)}</strong><ArrowRight/><strong>{current.restored ? 'Как в исходнике' : describeEdit(after)}</strong>
         </div>
-        <p>{current.rules.length > 1 && plural(current.rules.length, ['действие','действия','действий']) + ' · '}{reasons}</p>
+        <p>{current.rules.length > 1 && plural(current.rules.length, ['действие','действия','действий']) + ' · '}{reasons}{codes}{current.rules.includes('quotes') && ' · Обе кавычки меняются вместе'}</p>
       </div>
       <button className="short" onClick={() => toggle(index)}>{current.restored ?
         <><Redo2/>Применить снова</> : <><Undo2/>Отменить правку</>}</button>

@@ -50,6 +50,11 @@ const direction: Record<number, string> = {
   0x202D: 'LRO', 0x202E: 'RLO', 0x2066: 'LRI', 0x2067: 'RLI', 0x2068: 'FSI', 0x2069: 'PDI',
 }
 const symbols: Record<number, Description> = {
+  0x2800: { tag: 'BRL', name: 'Пустая ячейка Брайля', detail: 'Выглядит как пробел. В тексте Брайля и символьных рисунках её стоит сохранить.' },
+  0xFFA0: { tag: 'HWHF', name: 'Полуширинный заполнитель хангыль', detail: 'Может быть частью корейского текста.' },
+  0xFFF9: { tag: 'IAA', name: 'Начало межстрочной аннотации', detail: 'Задаёт начало фрагмента с пояснением.' },
+  0xFFFA: { tag: 'IAS', name: 'Разделитель межстрочной аннотации', detail: 'Отделяет пояснение от основного текста.' },
+  0xFFFB: { tag: 'IAT', name: 'Конец межстрочной аннотации', detail: 'Завершает фрагмент с пояснением.' },
   0x200B: { tag: 'ZWSP', name: 'Zero Width Space', detail: 'Пробел нулевой ширины. Может задавать место переноса слова.', rule: 'invisible', replacement: '' },
   0xFEFF: { tag: 'BOM', name: 'Zero Width No-Break Space', detail: 'В начале текста может быть меткой порядка байтов. Внутри строки запрещает разрыв.', rule: 'invisible', replacement: '' },
   0xAD: { tag: 'SHY', name: 'Soft Hyphen', detail: 'Мягкий перенос. Дефис виден только при переносе слова.', rule: 'hyphens', replacement: '' },
@@ -115,7 +120,7 @@ function unmatchedBidi(text: string) {
 }
 
 // Match whole letter runs for mixed-script review, but never rewrite lookalikes.
-const tokens = /[\p{Script=Latin}\p{Script=Cyrillic}]+|(?:\r?\n){3,}|(?<![ \t])[ \t]+(?=$|[\r\n\u0085\u2028\u2029])| +|\t|[\p{Cf}\p{Cs}\p{Zs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD]/gu
+const tokens = /[\p{Script=Latin}\p{Script=Cyrillic}]+|(?:\r?\n){3,}|(?<![ \t])[ \t]+(?=$|[\r\n\u0085\u2028\u2029])| +|\t|\u0301{2,}|\u0300{2,}|[\u2800\p{Cf}\p{Cs}\p{Zs}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F\uFFFD]/gu
 export function* findings(text: string, ranges: Span[] = []): Generator<Finding> {
   const protectedAt = protectedText(text)
   let rangeIndex = 0
@@ -141,6 +146,8 @@ export function* findings(text: string, ranges: Span[] = []): Generator<Finding>
     } else if (point === 10 || point === 13) {
       code = point === 13 ? 'CRLF' : 'U+000A'
       info = { tag: 'LF', name: 'Пустые строки', detail: 'Несколько пустых строк между абзацами.', rule: 'lines', replacement: point === 13 ? '\r\n\r\n' : '\n\n' }
+    } else if (point === 0x300 || point === 0x301) {
+      info = { tag: 'ACC', name: 'Повторный знак ударения', detail: 'Несколько одинаковых знаков над одной буквой. Проверь начертание в оригинале.' }
     } else if (unbalanced.has(start)) {
       info = { tag: direction[point], name: 'Непарный знак направления', detail: 'В абзаце нет парного знака. Это может изменить порядок чтения. Сверь фрагмент с оригиналом.' }
     } else info = describe(point)

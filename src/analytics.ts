@@ -1,5 +1,6 @@
 import { stats, type cleanWithCounts } from './clean.ts'
 import { findings, rules, type Rule, type Settings } from './unicode.ts'
+import { titles, type SmartRule } from './smart.ts'
 
 export const modes = { gentle: 'Бережная', deep: 'Глубокая', custom: 'Свой режим' }
 export type Mode = keyof typeof modes
@@ -48,9 +49,13 @@ export function buildReport(source: string, run: Run, options: Settings, mode: M
     remaining++
   }
   const ruleKeys = Object.keys(rules) as Rule[]
-  const breakdown = ruleKeys.map(id => ({
+  const basic = ruleKeys.map(id => ({
     id, name: rules[id][0], enabled: options[id], count: run.byRule[id] ?? 0,
   }))
+  const extra = (Object.keys(titles) as SmartRule[]).filter(id => id in run.byRule).map(id => ({
+    id, name: titles[id], enabled: true, count: run.byRule[id] ?? 0,
+  }))
+  const breakdown = [...basic, ...extra]
   return {
     schema: 1,
     mode,

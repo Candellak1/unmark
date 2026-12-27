@@ -1,6 +1,7 @@
 import { moveRanges, type Span } from './ranges.ts'
 import { cleanWithCounts, plural } from './clean.ts'
-import { codeOf, type Rule, type Settings } from './unicode.ts'
+import { codeOf, type Settings } from './unicode.ts'
+import type { ChangeRule, Correction } from './smart.ts'
 
 // Half-open UTF-16 offsets, as in the two editors. A deletion has from === to.
 interface Edit {
@@ -66,18 +67,18 @@ function lineCounter(text: string) {
   }
 }
 
-export function compare(source: string, options: Settings, ranges: Span[] = []) {
+export function compare(source: string, options: Settings, ranges: Span[] = [], approved: Correction[] = []) {
   const passes: Edit[][] = []
-  const history: Rule[] = []
+  const history: ChangeRule[] = []
   const run = cleanWithCounts(source, options, (pass, item) => {
-    const edits = passes[pass] ??= []
+    const edits = passes[pass + 1] ??= []
     const last = edits.at(-1)
     const from = item.start + (last ? last.to - last.end : 0)
     edits.push({ start: item.start, end: item.end, from, to: from + item.replacement!.length, steps: [history.length] })
     history.push(item.rule!)
-  }, ranges)
+  }, ranges, approved)
   const { text } = run
-  const firstPass = passes[0]?.length ?? 0
+  const firstPass = (passes[0]?.length ?? 0) + (passes[1]?.length ?? 0)
   const before = lineCounter(source), after = lineCounter(text)
   // Adjacent deletions can share an offset and be encountered out of order.
   const edits = passes.reduce(compose, []).map(({ steps, ...range }) => ({
@@ -90,6 +91,24 @@ export function compare(source: string, options: Settings, ranges: Span[] = []) 
 }
 
 export type ComparisonData = ReturnType<typeof compare>
+
+// A quote pair is one decision, even with separate edits between its marks.
+export function toggleReview(base: ComparisonData, approved: Correction[], kept: ReadonlySet<number>, index: number) {
+  const next = new Set(kept)
+  const target = base.edits[index]
+  const restore = !next.has(index)
+  function change(at: number) {
+    if (restore) next.add(at)
+    else next.delete(at)
+  }
+  change(index)
+  if (target.rules.includes('quotes')) {
+    const mate = approved.find(c => c.start === target.start)?.mate
+    const other = base.edits.findIndex(e => e.start === mate)
+    if (other >= 0) change(other)
+  }
+  return next
+}
 
 // Replay the original non-overlapping edits. Rerunning the cleaner on the
 // output would silently erase restored text or change its neighbours.
@@ -135,6 +154,12 @@ export function describeEdit(value: string) {
   if (/^ +$/.test(value)) return plural(value.length, ['пробел', 'пробела', 'пробелов'])
   if (/^\t+$/.test(value)) return plural(value.length, ['табуляция', 'табуляции', 'табуляций'])
   if (/^(?:\r?\n)+$/.test(value)) return plural(value.split('\n').length - 1, ['перенос строки', 'переноса строки', 'переносов строки'])
+  if (value === '"') return 'Прямая кавычка'
+  if (value === '«' || value === '»') return value === '«' ? 'Открывающая «' : 'Закрывающая »'
+  if (/[\p{L}\p{P}\p{S}\p{M}]/u.test(value)) {
+    const visible = [...value.slice(0, 65)].slice(0, 32).join('').replace(/\r?\n/g, '↵').replace(/ /g, '␣').replace(/\u2800/g, 'BRL')
+    return '«' + visible + (value.length > 32 ? '…' : '') + '»'
+  }
   if (value.length === 1) return (names[value] ?? (/\p{Zs}/u.test(value) ? 'Особый пробел' : 'Управляющий знак')) + ' · ' + codeOf(value.charCodeAt(0))
   const runs = value.matchAll(/(\r\n|[\s\S])\1*/gu)
   const parts: string[] = []

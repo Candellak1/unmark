@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import {
   ArrowRight, ChartNoAxesColumn, Check, CircleHelp, Columns2, Clipboard, Copy, Download, Eye, Feather, FileCheck2, FileText,
   FlaskConical, FolderOpen, Layers, LockKeyhole, Maximize2, Moon, SlidersHorizontal, Sun, Trash2,
-  Undo2, Redo2, ShieldPlus, ShieldCheck, Keyboard, WandSparkles, Zap, Waves, CirclePause,
+  Sparkles, Undo2, Redo2, ShieldPlus, ShieldCheck, Keyboard, WandSparkles, Zap, Waves, CirclePause,
 } from 'lucide-react'
 import { cleanWithCounts, stats, plural, deep, gentle, type Settings } from './clean'
 import { FileDesk, DragOverlay } from './FileDesk'
@@ -11,9 +11,10 @@ import { useFiles } from './useFiles'
 import { Comparison } from './ComparisonView'
 import { CleanupReport } from './CleanupReport'
 import { downloadFile } from './download'
-import { initialHistory, historyReducer, preferencesKey, preferences, readPreferences, type Editor } from './editor'
-import { compare, review } from './comparison'
+import { sameRules, initialHistory, historyReducer, preferencesKey, preferences, readPreferences, type Editor } from './editor'
+import { compare, review, toggleReview } from './comparison'
 import { protect, reanchor, type Span } from './ranges'
+import { SmartReview } from './SmartReview'
 import { Presets } from './Presets'
 import { Highlight, Keys, Protected } from './Protected'
 import { Inspector } from './Inspector'
@@ -29,7 +30,7 @@ import { Particles } from './Particles'
 const sample = 'Добро\u200b пожаловать   в unmark!  \n\nЗдесь  есть невидимые символы,   лишние пробелы и мягкие пере\u00adносы.\n\n\n\nВ глубоком режиме\u00a0исчезнут и лишние пустые строки. Эмодзи 👩🏽‍💻 останется целым.\n\nПроверь слово «молoко» — одна буква в нём латинская.'
 const mac = /Mac|iPhone|iPad/.test(navigator.platform)
 const hotkey = mac ? '⌘' : 'Ctrl'
-const titles = { keys: 'Горячие клавиши', locks: 'Защищённые фрагменты', files: 'Очистка файлов', compare: 'Сравнение текста', report: 'Отчёт об очистке', scanIn: 'Символы исходного текста', scanOut: 'Символы результата', motion: 'Визуальные эффекты', guide: 'Как это работает', filters: 'Свой режим', input: 'Исходный текст', output: 'Результат' }
+const titles = { smart: 'Умная очистка', keys: 'Горячие клавиши', locks: 'Защищённые фрагменты', files: 'Очистка файлов', compare: 'Сравнение текста', report: 'Отчёт об очистке', scanIn: 'Символы исходного текста', scanOut: 'Символы результата', motion: 'Визуальные эффекты', guide: 'Как это работает', filters: 'Свой режим', input: 'Исходный текст', output: 'Результат' }
 const forms = [['символ', 'символа', 'символов'], ['слово', 'слова', 'слов'], ['строка', 'строки', 'строк']]
 
 function Counters({ text }: { text: string }) {
@@ -60,7 +61,7 @@ function App() {
   const [copied, setCopied] = useState(false)
   const [initial] = useState(readPreferences)
   const [history, dispatch] = useReducer(historyReducer, initial, initialHistory)
-  const { source, auto, mode, custom, done, locks, kept } = history.current
+  const { source, auto, mode, custom, done, locks, kept, approved } = history.current
   const [presets, savePresets] = useState(initial.presets)
   const [persistent, setPersistent] = useState(true)
   const [draft, setDraft] = useState(gentle)
@@ -87,14 +88,14 @@ function App() {
   const options = { gentle, deep, custom }[mode]
   const ready = !!source && (auto || done)
   const needEdits = ready && (modal === 'compare' || kept.size > 0)
-  const base = useMemo(() => needEdits ? compare(source, options, locks) : null,
-    [source, options, locks, needEdits])
+  const base = useMemo(() => needEdits ? compare(source, options, locks, approved) : null,
+    [source, options, locks, approved, needEdits])
   const comparison = useMemo(() => base && review(source, base, locks, kept), [source, base, locks, kept])
-  const result = useMemo(() => comparison ?? (ready ? cleanWithCounts(source, options, undefined, locks) : null),
-    [comparison, source, ready, options, locks])
+  const result = useMemo(() => comparison ?? (ready ? cleanWithCounts(source, options, undefined, locks, approved) : null),
+    [comparison, source, ready, options, locks, approved])
   function toggleEdit(index: number) {
-    const next = new Set(kept)
-    if (!next.delete(index)) next.add(index)
+    if (!base) return
+    const next = toggleReview(base, approved, kept, index)
     dispatch({ type: 'change', kind: 'review', patch: { kept: next } })
   }
   const text = result?.text ?? ''
@@ -351,9 +352,11 @@ function App() {
     }}><Maximize2 /></Tool>
   }
   const historyTools = (source || history.past.length || history.future.length) ? <div className="source-actions">
-    {!!source && <button type="button" className={'protect-text' + (selected ? ' selecting' : '')}
+    {!!source && modal !== 'input' && <button type="button" className="smart-open" aria-haspopup="dialog" onClick={() => setModal('smart')}>
+      <Sparkles/>Подсказки</button>}
+    {!!source && <button type="button" aria-label="Защитить" title="Защитить выделение" className={'protect-text' + (selected ? ' selecting' : '')}
       onMouseDown={e => e.preventDefault()} onClick={protectSelection}>
-      <ShieldPlus/>Защитить</button>}
+      <ShieldPlus/><span>Защитить</span></button>}
     {!!locks.length && <button type="button" className="lock-total" title="Защищённые фрагменты"
       aria-label={'Защищённые фрагменты, ' + locks.length} onClick={() => setModal('locks')}><ShieldCheck/>{locks.length}</button>}
     <div>
@@ -467,7 +470,12 @@ function App() {
     {batch.drag && !modal && <DragOverlay/>}
     {modal && <Dialog key={modal} title={titles[modal]} close={close}
       origin={animate && (modal === 'input' || modal === 'output') ? expandedFrom.current : null}>
-      {modal === 'keys' ? <Keys mod={hotkey}/> :
+      {modal === 'smart' ? <SmartReview source={source} ranges={locks} options={options} approved={approved} restored={!!kept.size}
+        apply={(rules, approved) => {
+          close()
+          run(sameRules(options, rules) ? { approved } : { mode: 'custom', custom: rules, approved })
+        }}/> :
+       modal === 'keys' ? <Keys mod={hotkey}/> :
        modal === 'locks' ? <Protected value={source} ranges={locks} remove={removeLock} locate={locate}/> :
        modal === 'files' ? <FileDesk batch={batch} openText={importText}/> :
        modal === 'compare' && comparison ?

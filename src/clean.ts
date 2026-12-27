@@ -1,5 +1,6 @@
 import { moveRanges, type Span } from './ranges.ts'
-import { findings, type Settings, type Rule, type Finding } from './unicode.ts'
+import { findings, type Settings, type Finding } from './unicode.ts'
+import type { ChangeRule, Correction } from './smart.ts'
 export { rules, deep, gentle, type Settings } from './unicode.ts'
 
 export function clean(source: string, options: Settings) {
@@ -10,10 +11,31 @@ export function clean(source: string, options: Settings) {
 // Count committed edits at the same point where they enter the output.
 // Only the comparison view requests the exact positions of those edits.
 export function cleanWithCounts(source: string, options: Settings,
-  onChange?: (pass: number, item: Finding) => void, ranges: Span[] = []) {
+  onChange?: (pass: number, item: Finding | Correction) => void, ranges: Span[] = [], approved: Correction[] = []) {
   let changes = 0, initial = 0, followUps = 0
-  const byRule: Partial<Record<Rule, number>> = {}
+  const byRule: Partial<Record<ChangeRule, number>> = {}
   let text = source
+  // The dialog supplies disjoint, explicitly approved edits in source coordinates.
+  // Run them before whitespace cleanup so a soft hyphen at a line end is still visible.
+  if (approved.length) {
+    for (const _ of findings(source, ranges)) initial++
+    const moved = moveRanges(ranges)
+    const parts: string[] = []
+    let cursor = 0, lock = 0
+    for (const item of approved) {
+      while (ranges[lock]?.end <= item.start) lock++
+      if (item.start < cursor || item.end <= item.start || item.end > source.length ||
+          ranges[lock]?.start < item.end) continue
+      moved.change(item.start, item.replacement.length - (item.end - item.start))
+      onChange?.(-1, item)
+      parts.push(source.slice(cursor, item.start), item.replacement)
+      cursor = item.end
+      changes++
+      byRule[item.rule] = (byRule[item.rule] ?? 0) + 1
+    }
+    text = parts.join('') + source.slice(cursor)
+    ranges = moved.finish()
+  }
   // Removing a soft hyphen can bring two spaces together. Re-evaluate only
   // whitespace on subsequent passes, always using the current protection map.
   for (let pass = 0; pass < 3; pass++) {
@@ -21,7 +43,7 @@ export function cleanWithCounts(source: string, options: Settings,
     let cursor = 0
     const parts: string[] = []
     for (const item of findings(text, ranges)) {
-      if (pass === 0) initial++
+      if (pass === 0 && !approved.length) initial++
       if (item.locked || !item.rule || !options[item.rule] || item.replacement === undefined) continue
       if (pass && !['spaces', 'trailing', 'lines'].includes(item.rule)) continue
       moved?.change(item.start, item.replacement.length - (item.end - item.start))

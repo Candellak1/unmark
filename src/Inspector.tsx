@@ -89,7 +89,7 @@ export function Inspector({ value, options, apply, close, ranges }: {
     const index = start + i
     const from = cursor
     // Render the complete grapheme before its badges so a family or flag is never split.
-    const partOfCluster = /^(ZWJ|ZWNJ|VS\d+|TAG|CGJ)$/.test(item.tag)
+    const partOfCluster = /^(ZWJ|ZWNJ|VS\d+|TAG|CGJ|ACC)$/.test(item.tag)
     if (partOfCluster) {
       const cluster = clusters.containing(item.start)!
       cursor = Math.max(cursor, cluster.index + cluster.segment.length)

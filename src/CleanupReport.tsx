@@ -24,7 +24,7 @@ function Changes({ report }: { report: ReportData }) {
     const gap = applied.length === 1 ? 0 : Math.min(.95, length * .12)
     const start = offset
     offset += length
-    return { ...row, length: length - gap, start, color: 'var(--slice-' + i + ')' }
+    return { ...row, length: length - gap, start, color: i < 10 ? 'var(--slice-' + i + ')' : 'hsl(' + (i * 137 % 360) + ' 54% 54%)' }
   })
   return <section className="changes-visual">
     <h3>Замены по правилам</h3>
